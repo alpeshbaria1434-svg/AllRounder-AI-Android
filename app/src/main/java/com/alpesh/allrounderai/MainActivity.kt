@@ -21,6 +21,7 @@ import android.speech.tts.TextToSpeech
 import android.util.Base64
 import android.view.Gravity
 import android.view.View
+import android.webkit.WebView
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -35,7 +36,7 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
-    private val serverUrl = "https://allrounder-ai-servers.onrender.com"
+    private val serverUrl = "[https://allrounder-ai-servers.onrender.com](https://allrounder-ai-servers.onrender.com)"
     private val VOICE_REQ_CODE = 101
     private val FILE_REQ_CODE = 102
 
@@ -51,6 +52,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var sendBtn: Button
     private lateinit var attachBtn: Button
     private lateinit var micBtn: Button
+    private lateinit var toolsBtn: Button
     private lateinit var themeBtn: Button
     private lateinit var memoryBtn: Button
     private lateinit var clearBtn: Button
@@ -90,7 +92,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         // Top Bar
         headerLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 42, 32, 20)
+            setPadding(28, 40, 28, 18)
         }
 
         val topRow = LinearLayout(this).apply {
@@ -99,11 +101,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         titleText = TextView(this).apply {
-            text = "All-Rounder AI v4"
-            textSize = 20f
+            text = "All-Rounder AI v5"
+            textSize = 19f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
+
+        toolsBtn = makeIconBtn("🛠️") { showSavedToolsDialog() }
 
         themeBtn = makeIconBtn("🌙") {
             isDarkMode = !isDarkMode
@@ -123,19 +127,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     while (chatHistory.length() > 0) chatHistory.remove(0)
                     saveHistory()
                     chatContainer.removeAllViews()
-                    addBubble("નવી ચેટ શરૂ! AI Agent ને કોઈ પણ કામ કહો (દા.ત. YouTube ખોલો, એલાર્મ મૂકો, WhatsApp મેસેજ).", false, false)
+                    addBubble("નવી ચેટ શરૂ! હવે તમે '🧩 Mini-Tool Builder' થી પોતાના ટૂલ્સ/વિજેટ બનાવી શકો છો.", false, false)
                 }
                 .setNegativeButton("ના", null)
                 .show()
         }
 
         topRow.addView(titleText)
+        topRow.addView(toolsBtn)
         topRow.addView(themeBtn)
         topRow.addView(memoryBtn)
         topRow.addView(clearBtn)
 
         val modes = arrayOf(
             "🤖 AI Agent (Auto-Action)",
+            "🧩 Mini-Tool Builder (Widgets)",
             "💬 Personal Chat",
             "🔍 Live Google Search",
             "🏛️ Top 5 AI Council (+GPT-4o)",
@@ -195,7 +201,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         micBtn = makeIconBtn("🎙️") { startVoiceInput() }
 
         inputBox = EditText(this).apply {
-            hint = "એજન્ટને આદેશ આપો અથવા સવાલ પૂછો..."
+            hint = "આદેશ આપો અથવા ટૂલ બનાવવા કહો..."
             textSize = 15.5f
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(12, 14, 12, 14)
@@ -241,7 +247,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(0, 32, 0, 8)
         }
         val splashSub = TextView(this).apply {
-            text = "Autonomous AI Agent v4"
+            text = "Agent + Mini-Tool Studio v5"
             textSize = 14f
             setTextColor(Color.parseColor("#5F6368"))
         }
@@ -271,12 +277,72 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun makeIconBtn(label: String, onClick: () -> Unit): Button {
         return Button(this).apply {
             text = label
-            textSize = 16f
+            textSize = 15.5f
             setBackgroundColor(Color.TRANSPARENT)
-            setPadding(6, 6, 6, 6)
-            layoutParams = LinearLayout.LayoutParams(95, 95)
+            setPadding(4, 4, 4, 4)
+            layoutParams = LinearLayout.LayoutParams(86, 86)
             setOnClickListener { onClick() }
         }
+    }
+
+    private fun getSavedTools(): JSONArray {
+        val raw = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+            .getString("saved_mini_tools", "[]") ?: "[]"
+        return JSONArray(raw)
+    }
+
+    private fun saveMiniTool(title: String, html: String) {
+        val arr = getSavedTools()
+        arr.put(JSONObject().apply {
+            put("title", title)
+            put("html", html)
+        })
+        getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+            .edit().putString("saved_mini_tools", arr.toString()).apply()
+    }
+
+    private fun openMiniToolWebView(title: String, html: String) {
+        val webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.72).toInt()
+            )
+            loadDataWithBaseURL("[https://allrounder.local/](https://allrounder.local/)", html, "text/html", "UTF-8", null)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("🧩 $title")
+            .setView(webView)
+            .setPositiveButton("બંધ કરો", null)
+            .show()
+    }
+
+    private fun showSavedToolsDialog() {
+        val arr = getSavedTools()
+        if (arr.length() == 0) {
+            AlertDialog.Builder(this)
+                .setTitle("🛠️ મારા Mini-Tools")
+                .setMessage("હજી કોઈ ટૂલ બનાવેલું નથી.\n\nઉપરથી '🧩 Mini-Tool Builder' મોડ પસંદ કરો અને લખો: 'મારા માટે કસરત ટ્રેકર બનાવો' — તરત જ ટૂલ બનીને અહીં સેવ થઈ જશે!")
+                .setPositiveButton("સમજાઈ ગયું", null)
+                .show()
+            return
+        }
+
+        val names = Array(arr.length()) { i -> "🧩 " + arr.getJSONObject(i).getString("title") }
+        AlertDialog.Builder(this)
+            .setTitle("🛠️ મારા Saved Mini-Tools (${arr.length()})")
+            .setItems(names) { _, which ->
+                val obj = arr.getJSONObject(which)
+                openMiniToolWebView(obj.getString("title"), obj.getString("html"))
+            }
+            .setNeutralButton("બધા ડિલીટ કરો") { _, _ ->
+                getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+                    .edit().putString("saved_mini_tools", "[]").apply()
+                Toast.makeText(this, "બધા Mini-Tools ડિલીટ થઈ ગયા.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("બંધ કરો", null)
+            .show()
     }
 
     private fun pickFile() {
@@ -357,7 +423,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         return try {
             when (action) {
                 "open_youtube" -> {
-                    val uri = Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(target)}")
+                    val uri = Uri.parse("[https://www.youtube.com/results?search_query=$](https://www.youtube.com/results?search_query=$){Uri.encode(target)}")
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     "▶️ YouTube પર '$target' ખોલી રહ્યું છું...\n\n$reply"
                 }
@@ -375,7 +441,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     "⏰ $target નો એલાર્મ સેટ કરી રહ્યું છું...\n\n$reply"
                 }
                 "open_whatsapp" -> {
-                    val uri = Uri.parse("https://api.whatsapp.com/send?text=${Uri.encode(target)}")
+                    val uri = Uri.parse("[https://api.whatsapp.com/send?text=$](https://api.whatsapp.com/send?text=$){Uri.encode(target)}")
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     "💬 WhatsApp ખોલી રહ્યું છું...\n\n$reply"
                 }
@@ -538,7 +604,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun sendToServer(userText: String, modeIndex: Int) {
-        val loadingBubble = addBubble("🤖 એજન્ટ વિચારી રહ્યો છે...", false, false)
+        val loadingMsg = if (modeIndex == 1) "🧩 તમારું Mini-Tool બનાવી રહ્યું છું..." else "🤖 એજન્ટ વિચારી રહ્યો છે..."
+        val loadingBubble = addBubble(loadingMsg, false, false)
         sendBtn.isEnabled = false
 
         val memory = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
@@ -551,16 +618,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         put("command", userText)
                         put("memory_context", memory)
                     }
-                    2 -> "/chat" to JSONObject().apply {
+                    1 -> "/build-tool" to JSONObject().apply {
+                        put("prompt", userText)
+                        put("memory_context", memory)
+                    }
+                    3 -> "/chat" to JSONObject().apply {
                         put("message", userText)
                         put("memory_context", memory)
                         put("use_search", true)
                     }
-                    3 -> "/council" to JSONObject().apply {
+                    4 -> "/council" to JSONObject().apply {
                         put("question", userText)
                         put("memory_context", memory)
                     }
-                    4 -> "/read-web" to JSONObject().apply {
+                    5 -> "/read-web" to JSONObject().apply {
                         put("url", userText)
                     }
                     else -> "/chat" to JSONObject().apply {
@@ -587,8 +658,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 runOnUiThread {
                     val finalReply = when (modeIndex) {
                         0 -> executeAgentAction(jsonResp)
-                        3 -> "👑 Master Judge નિર્ણય:\n\n" + jsonResp.optString("master_verdict", responseText)
-                        4 -> "🌐 વેબસાઈટ સારાંશ:\n\n" + jsonResp.optString("summary", responseText)
+                        1 -> {
+                            val tTitle = jsonResp.optString("title", "Mini-Tool")
+                            val tHtml = jsonResp.optString("html", "")
+                            if (tHtml.isNotEmpty()) {
+                                saveMiniTool(tTitle, tHtml)
+                                openMiniToolWebView(tTitle, tHtml)
+                                "✅ Mini-Tool તૈયાર થઈને સેવ થઈ ગયું છે: '$tTitle'\n(તમે ઉપર 🛠️ બટનથી ગમે ત્યારે ઓફલાઈન ખોલી શકશો!)"
+                            } else {
+                                "⚠️ ટૂલ બનાવવામાં ભૂલ આવી: $responseText"
+                            }
+                        }
+                        4 -> "👑 Master Judge નિર્ણય:\n\n" + jsonResp.optString("master_verdict", responseText)
+                        5 -> "🌐 વેબસાઈટ સારાંશ:\n\n" + jsonResp.optString("summary", responseText)
                         else -> jsonResp.optString("reply", responseText)
                     }
                     loadingBubble.text = finalReply
@@ -683,7 +765,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             chatHistory.put(arr.getJSONObject(i))
         }
         if (chatHistory.length() == 0) {
-            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v4 (Autonomous Agent) તૈયાર છે. હવે તમે બોલીને કે લખીને YouTube, Alarm, WhatsApp, Maps કે Google Search ચલાવી શકો છો!", false, false)
+            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v5 તૈયાર છે. હવે '🧩 Mini-Tool Builder' થી તમારા પોતાના ટૂલ્સ/વિજેટ બનાવો અને ઉપર 🛠️ બટનથી ગમે ત્યારે વાપરો!", false, false)
         } else {
             rebuildChatBubbles()
         }
