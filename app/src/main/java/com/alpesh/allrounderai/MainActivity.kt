@@ -35,8 +35,8 @@ import java.net.URL
 import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+private val serverUrl = "https://allrounder-ai-servers.onrender.com"
 
-    private val serverUrl = "[https://allrounder-ai-servers.onrender.com](https://allrounder-ai-servers.onrender.com)"
     private val VOICE_REQ_CODE = 101
     private val FILE_REQ_CODE = 102
 
