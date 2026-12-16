@@ -35,8 +35,8 @@ import java.net.URL
 import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
-private val serverUrl = "https://allrounder-ai-servers.onrender.com"
 
+    private val serverUrl = "https://allrounder-ai-servers.onrender.com"
     private val VOICE_REQ_CODE = 101
     private val FILE_REQ_CODE = 102
 
@@ -309,7 +309,7 @@ private val serverUrl = "https://allrounder-ai-servers.onrender.com"
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 (resources.displayMetrics.heightPixels * 0.72).toInt()
             )
-            loadDataWithBaseURL("[https://allrounder.local/](https://allrounder.local/)", html, "text/html", "UTF-8", null)
+            loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
         }
         AlertDialog.Builder(this)
             .setTitle("🧩 $title")
@@ -423,7 +423,7 @@ private val serverUrl = "https://allrounder-ai-servers.onrender.com"
         return try {
             when (action) {
                 "open_youtube" -> {
-                    val uri = Uri.parse("[https://www.youtube.com/results?search_query=$](https://www.youtube.com/results?search_query=$){Uri.encode(target)}")
+                    val uri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(target))
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     "▶️ YouTube પર '$target' ખોલી રહ્યું છું...\n\n$reply"
                 }
@@ -441,7 +441,7 @@ private val serverUrl = "https://allrounder-ai-servers.onrender.com"
                     "⏰ $target નો એલાર્મ સેટ કરી રહ્યું છું...\n\n$reply"
                 }
                 "open_whatsapp" -> {
-                    val uri = Uri.parse("[https://api.whatsapp.com/send?text=$](https://api.whatsapp.com/send?text=$){Uri.encode(target)}")
+                    val uri = Uri.parse("https://api.whatsapp.com/send?text=" + Uri.encode(target))
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                     "💬 WhatsApp ખોલી રહ્યું છું...\n\n$reply"
                 }
@@ -459,7 +459,7 @@ private val serverUrl = "https://allrounder-ai-servers.onrender.com"
                         "camera" -> startActivity(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
                         "settings" -> startActivity(Intent(Settings.ACTION_SETTINGS))
                         "maps" -> {
-                            val mapUri = Uri.parse("geo:0,0?q=${Uri.encode(extra)}")
+                            val mapUri = Uri.parse("geo:0,0?q=" + Uri.encode(extra))
                             startActivity(Intent(Intent.ACTION_VIEW, mapUri))
                         }
                         "calculator" -> {
