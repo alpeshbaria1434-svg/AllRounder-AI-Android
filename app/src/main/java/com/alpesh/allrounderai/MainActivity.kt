@@ -12,7 +12,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.AlarmClock
+import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.util.Base64
@@ -96,7 +99,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         titleText = TextView(this).apply {
-            text = "All-Rounder AI v3"
+            text = "All-Rounder AI v4"
             textSize = 20f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -120,7 +123,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     while (chatHistory.length() > 0) chatHistory.remove(0)
                     saveHistory()
                     chatContainer.removeAllViews()
-                    addBubble("નવી ચેટ શરૂ થઈ ગઈ છે! સવાલ પૂછો અથવા 📎 થી Photo/PDF મોકલો.", false, false)
+                    addBubble("નવી ચેટ શરૂ! AI Agent ને કોઈ પણ કામ કહો (દા.ત. YouTube ખોલો, એલાર્મ મૂકો, WhatsApp મેસેજ).", false, false)
                 }
                 .setNegativeButton("ના", null)
                 .show()
@@ -132,6 +135,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         topRow.addView(clearBtn)
 
         val modes = arrayOf(
+            "🤖 AI Agent (Auto-Action)",
             "💬 Personal Chat",
             "🔍 Live Google Search",
             "🏛️ Top 5 AI Council (+GPT-4o)",
@@ -191,7 +195,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         micBtn = makeIconBtn("🎙️") { startVoiceInput() }
 
         inputBox = EditText(this).apply {
-            hint = "સવાલ પૂછો અથવા Photo/PDF..."
+            hint = "એજન્ટને આદેશ આપો અથવા સવાલ પૂછો..."
             textSize = 15.5f
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(12, 14, 12, 14)
@@ -237,7 +241,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(0, 32, 0, 8)
         }
         val splashSub = TextView(this).apply {
-            text = "Powered by Multi-AI Server"
+            text = "Autonomous AI Agent v4"
             textSize = 14f
             setTextColor(Color.parseColor("#5F6368"))
         }
@@ -342,6 +346,69 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         addBubble(text, true, true)
         sendToServer(text, modeSpinner.selectedItemPosition)
+    }
+
+    private fun executeAgentAction(jsonResp: JSONObject): String {
+        val action = jsonResp.optString("action", "chat")
+        val target = jsonResp.optString("target", "").trim()
+        val extra = jsonResp.optString("extra", "").trim()
+        val reply = jsonResp.optString("reply", "કામ થઈ ગયું છે.")
+
+        return try {
+            when (action) {
+                "open_youtube" -> {
+                    val uri = Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(target)}")
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    "▶️ YouTube પર '$target' ખોલી રહ્યું છું...\n\n$reply"
+                }
+                "set_alarm" -> {
+                    val parts = target.split(":")
+                    val hour = parts.getOrNull(0)?.toIntOrNull() ?: 7
+                    val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                        putExtra(AlarmClock.EXTRA_HOUR, hour)
+                        putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                        putExtra(AlarmClock.EXTRA_MESSAGE, extra.ifEmpty { "All-Rounder AI Alarm" })
+                        putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                    }
+                    startActivity(alarmIntent)
+                    "⏰ $target નો એલાર્મ સેટ કરી રહ્યું છું...\n\n$reply"
+                }
+                "open_whatsapp" -> {
+                    val uri = Uri.parse("https://api.whatsapp.com/send?text=${Uri.encode(target)}")
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    "💬 WhatsApp ખોલી રહ્યું છું...\n\n$reply"
+                }
+                "open_url" -> {
+                    val cleanUrl = if (target.startsWith("http")) target else "https://$target"
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl)))
+                    "🌐 વેબસાઈટ ખોલી રહ્યું છું: $cleanUrl\n\n$reply"
+                }
+                "dial_number" -> {
+                    startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$target")))
+                    "📞 ડાયલર ખોલી રહ્યું છું: $target\n\n$reply"
+                }
+                "open_app" -> {
+                    when (target.lowercase()) {
+                        "camera" -> startActivity(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
+                        "settings" -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                        "maps" -> {
+                            val mapUri = Uri.parse("geo:0,0?q=${Uri.encode(extra)}")
+                            startActivity(Intent(Intent.ACTION_VIEW, mapUri))
+                        }
+                        "calculator" -> {
+                            val calc = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
+                            startActivity(calc)
+                        }
+                        else -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                    }
+                    "📱 એપ ખોલી રહ્યું છું...\n\n$reply"
+                }
+                else -> reply
+            }
+        } catch (e: Exception) {
+            "$reply\n\n⚠️ (નોંધ: ફોનમાં આ એક્શન ખોલવામાં મુશ્કેલી આવી: ${e.message})"
+        }
     }
 
     private fun sendFileToServer(base64Data: String, mimeType: String, prompt: String) {
@@ -471,7 +538,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun sendToServer(userText: String, modeIndex: Int) {
-        val loadingBubble = addBubble("⏳ વિચારી રહ્યું છું...", false, false)
+        val loadingBubble = addBubble("🤖 એજન્ટ વિચારી રહ્યો છે...", false, false)
         sendBtn.isEnabled = false
 
         val memory = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
@@ -480,16 +547,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         Thread {
             try {
                 val (endpoint, jsonBody) = when (modeIndex) {
-                    1 -> "/chat" to JSONObject().apply {
+                    0 -> "/agent" to JSONObject().apply {
+                        put("command", userText)
+                        put("memory_context", memory)
+                    }
+                    2 -> "/chat" to JSONObject().apply {
                         put("message", userText)
                         put("memory_context", memory)
                         put("use_search", true)
                     }
-                    2 -> "/council" to JSONObject().apply {
+                    3 -> "/council" to JSONObject().apply {
                         put("question", userText)
                         put("memory_context", memory)
                     }
-                    3 -> "/read-web" to JSONObject().apply {
+                    4 -> "/read-web" to JSONObject().apply {
                         put("url", userText)
                     }
                     else -> "/chat" to JSONObject().apply {
@@ -513,13 +584,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val responseText = BufferedReader(InputStreamReader(stream)).use { it.readText() }
                 val jsonResp = JSONObject(responseText)
 
-                val finalReply = when (modeIndex) {
-                    2 -> "👑 Master Judge નિર્ણય:\n\n" + jsonResp.optString("master_verdict", responseText)
-                    3 -> "🌐 વેબસાઈટ સારાંશ:\n\n" + jsonResp.optString("summary", responseText)
-                    else -> jsonResp.optString("reply", responseText)
-                }
-
                 runOnUiThread {
+                    val finalReply = when (modeIndex) {
+                        0 -> executeAgentAction(jsonResp)
+                        3 -> "👑 Master Judge નિર્ણય:\n\n" + jsonResp.optString("master_verdict", responseText)
+                        4 -> "🌐 વેબસાઈટ સારાંશ:\n\n" + jsonResp.optString("summary", responseText)
+                        else -> jsonResp.optString("reply", responseText)
+                    }
                     loadingBubble.text = finalReply
                     chatHistory.put(JSONObject().apply {
                         put("msg", finalReply)
@@ -542,7 +613,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "gu-IN")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "ગુજરાતીમાં બોલો...")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "ગુજરાતીમાં આદેશ આપો...")
         }
         try {
             startActivityForResult(intent, VOICE_REQ_CODE)
@@ -612,7 +683,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             chatHistory.put(arr.getJSONObject(i))
         }
         if (chatHistory.length() == 0) {
-            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v3 તૈયાર છે. હવે 📎 બટનથી સીધો Photo કે PDF મોકલી શકો છો.", false, false)
+            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v4 (Autonomous Agent) તૈયાર છે. હવે તમે બોલીને કે લખીને YouTube, Alarm, WhatsApp, Maps કે Google Search ચલાવી શકો છો!", false, false)
         } else {
             rebuildChatBubbles()
         }
