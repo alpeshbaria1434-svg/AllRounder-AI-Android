@@ -8,9 +8,14 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.OpenableColumns
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -29,15 +34,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private val serverUrl = "https://allrounder-ai-servers.onrender.com"
     private val VOICE_REQ_CODE = 101
+    private val FILE_REQ_CODE = 102
 
     private lateinit var rootLayout: LinearLayout
     private lateinit var headerLayout: LinearLayout
     private lateinit var titleText: TextView
     private lateinit var chatContainer: LinearLayout
     private lateinit var scrollView: ScrollView
+    private lateinit var attachmentBar: LinearLayout
+    private lateinit var attachmentLabel: TextView
     private lateinit var inputBar: LinearLayout
     private lateinit var inputBox: EditText
     private lateinit var sendBtn: Button
+    private lateinit var attachBtn: Button
     private lateinit var micBtn: Button
     private lateinit var themeBtn: Button
     private lateinit var memoryBtn: Button
@@ -48,6 +57,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var isDarkMode = false
     private val chatHistory = JSONArray()
 
+    private var selectedFileBase64: String? = null
+    private var selectedFileMime: String? = null
+    private var selectedFileName: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -55,14 +68,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         isDarkMode = prefs.getBoolean("dark_mode", false)
         tts = TextToSpeech(this, this)
 
-        buildUI()
+        buildUIWithSplash()
         loadHistory()
         applyTheme()
     }
 
-    private fun buildUI() {
+    private fun buildUIWithSplash() {
+        val frameRoot = FrameLayout(this)
+
         rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         }
 
         // Top Bar
@@ -77,7 +96,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         titleText = TextView(this).apply {
-            text = "All-Rounder AI v2"
+            text = "All-Rounder AI v3"
             textSize = 20f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -101,7 +120,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     while (chatHistory.length() > 0) chatHistory.remove(0)
                     saveHistory()
                     chatContainer.removeAllViews()
-                    addBubble("નવી ચેટ શરૂ થઈ ગઈ છે! સવાલ પૂછો અથવા 'યાદ રાખ: ...' લખો.", false, false)
+                    addBubble("નવી ચેટ શરૂ થઈ ગઈ છે! સવાલ પૂછો અથવા 📎 થી Photo/PDF મોકલો.", false, false)
                 }
                 .setNegativeButton("ના", null)
                 .show()
@@ -137,20 +156,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         scrollView.addView(chatContainer)
         rootLayout.addView(scrollView)
 
+        // Attachment Preview Bar
+        attachmentBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(28, 12, 28, 12)
+            setBackgroundColor(Color.parseColor("#E8F0FE"))
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        attachmentLabel = TextView(this).apply {
+            textSize = 13.5f
+            setTextColor(Color.parseColor("#1A73E8"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val removeAttachBtn = TextView(this).apply {
+            text = "✖"
+            textSize = 16f
+            setTextColor(Color.parseColor("#D93025"))
+            setPadding(16, 4, 8, 4)
+            setOnClickListener { clearAttachment() }
+        }
+        attachmentBar.addView(attachmentLabel)
+        attachmentBar.addView(removeAttachBtn)
+        rootLayout.addView(attachmentBar)
+
         // Bottom Input Bar
         inputBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(16, 14, 16, 20)
+            setPadding(12, 14, 14, 20)
             gravity = Gravity.CENTER_VERTICAL
         }
 
+        attachBtn = makeIconBtn("📎") { pickFile() }
         micBtn = makeIconBtn("🎙️") { startVoiceInput() }
 
         inputBox = EditText(this).apply {
-            hint = "સવાલ પૂછો અથવા 'યાદ રાખ: ...'"
+            hint = "સવાલ પૂછો અથવા Photo/PDF..."
             textSize = 15.5f
             setBackgroundColor(Color.TRANSPARENT)
-            setPadding(16, 14, 16, 14)
+            setPadding(12, 14, 12, 14)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
@@ -162,19 +206,58 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 setColor(Color.parseColor("#1A73E8"))
                 cornerRadius = 50f
             }
-            layoutParams = LinearLayout.LayoutParams(120, 110)
+            layoutParams = LinearLayout.LayoutParams(115, 105)
         }
 
+        inputBar.addView(attachBtn)
         inputBar.addView(micBtn)
         inputBar.addView(inputBox)
         inputBar.addView(sendBtn)
         rootLayout.addView(inputBar)
 
-        setContentView(rootLayout)
+        // Splash Screen Overlay
+        val splashLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(if (isDarkMode) Color.parseColor("#131314") else Color.parseColor("#FFFFFF"))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        val logoView = ImageView(this).apply {
+            setImageResource(R.drawable.ic_app_logo)
+            layoutParams = LinearLayout.LayoutParams(240, 240)
+        }
+        val splashTitle = TextView(this).apply {
+            text = "All-Rounder AI"
+            textSize = 26f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(if (isDarkMode) Color.WHITE else Color.parseColor("#1A73E8"))
+            setPadding(0, 32, 0, 8)
+        }
+        val splashSub = TextView(this).apply {
+            text = "Powered by Multi-AI Server"
+            textSize = 14f
+            setTextColor(Color.parseColor("#5F6368"))
+        }
+        splashLayout.addView(logoView)
+        splashLayout.addView(splashTitle)
+        splashLayout.addView(splashSub)
+
+        frameRoot.addView(rootLayout)
+        frameRoot.addView(splashLayout)
+        setContentView(frameRoot)
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            splashLayout.animate().alpha(0f).setDuration(450).withEndAction {
+                splashLayout.visibility = View.GONE
+            }.start()
+        }, 1200)
 
         sendBtn.setOnClickListener {
             val text = inputBox.text.toString().trim()
-            if (text.isNotEmpty()) {
+            if (text.isNotEmpty() || selectedFileBase64 != null) {
                 inputBox.setText("")
                 handleUserMessage(text)
             }
@@ -186,10 +269,35 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             text = label
             textSize = 16f
             setBackgroundColor(Color.TRANSPARENT)
-            setPadding(8, 8, 8, 8)
-            layoutParams = LinearLayout.LayoutParams(105, 105)
+            setPadding(6, 6, 6, 6)
+            layoutParams = LinearLayout.LayoutParams(95, 95)
             setOnClickListener { onClick() }
         }
+    }
+
+    private fun pickFile() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf"))
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        startActivityForResult(Intent.createChooser(intent, "Photo અથવા PDF પસંદ કરો"), FILE_REQ_CODE)
+    }
+
+    private fun clearAttachment() {
+        selectedFileBase64 = null
+        selectedFileMime = null
+        selectedFileName = null
+        attachmentBar.visibility = View.GONE
+    }
+
+    private fun getFileName(uri: Uri): String {
+        var name = "selected_file"
+        contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (cursor.moveToFirst() && idx >= 0) name = cursor.getString(idx)
+        }
+        return name
     }
 
     private fun applyTheme() {
@@ -209,6 +317,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun handleUserMessage(text: String) {
+        if (selectedFileBase64 != null) {
+            val prompt = if (text.isEmpty()) "આ ફોટો/PDF ને ગુજરાતીમાં વિગતવાર સમજાવો." else text
+            val fileTag = "📎 [${selectedFileName ?: "File"}]\n$prompt"
+            addBubble(fileTag, true, true)
+            val b64 = selectedFileBase64!!
+            val mime = selectedFileMime ?: "image/jpeg"
+            clearAttachment()
+            sendFileToServer(b64, mime, prompt)
+            return
+        }
+
         if (text.startsWith("યાદ રાખ:") || text.startsWith("યાદ રાખ :")) {
             val fact = text.substringAfter(":").trim()
             if (fact.isNotEmpty()) {
@@ -223,6 +342,56 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         addBubble(text, true, true)
         sendToServer(text, modeSpinner.selectedItemPosition)
+    }
+
+    private fun sendFileToServer(base64Data: String, mimeType: String, prompt: String) {
+        val loadingBubble = addBubble("⏳ ફાઈલ/ફોટો એનાલાઈઝ કરી રહ્યું છું...", false, false)
+        sendBtn.isEnabled = false
+
+        val memory = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+            .getString("permanent_memory", "") ?: ""
+
+        Thread {
+            try {
+                val jsonBody = JSONObject().apply {
+                    put("file_base64", base64Data)
+                    put("mime_type", mimeType)
+                    put("prompt", prompt)
+                    put("memory_context", memory)
+                }
+
+                val url = URL("$serverUrl/analyze-file")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                conn.connectTimeout = 90000
+                conn.readTimeout = 90000
+                conn.doOutput = true
+
+                OutputStreamWriter(conn.outputStream).use { it.write(jsonBody.toString()) }
+
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val responseText = BufferedReader(InputStreamReader(stream)).use { it.readText() }
+                val jsonResp = JSONObject(responseText)
+                val finalReply = jsonResp.optString("reply", responseText)
+
+                runOnUiThread {
+                    loadingBubble.text = finalReply
+                    chatHistory.put(JSONObject().apply {
+                        put("msg", finalReply)
+                        put("user", false)
+                    })
+                    saveHistory()
+                    sendBtn.isEnabled = true
+                    scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    loadingBubble.text = "⚠️ ફાઈલ અપલોડ એરર: ${e.message}"
+                    sendBtn.isEnabled = true
+                }
+            }
+        }.start()
     }
 
     private fun addBubble(message: String, isUser: Boolean, save: Boolean): TextView {
@@ -385,10 +554,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == VOICE_REQ_CODE && resultCode == Activity.RESULT_OK) {
-            val results = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            val spoken = results?.firstOrNull()
-            if (!spoken.isNullOrEmpty()) {
-                inputBox.setText(spoken)
+            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrEmpty()) inputBox.setText(spoken)
+        } else if (requestCode == FILE_REQ_CODE && resultCode == Activity.RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val bytes = contentResolver.openInputStream(uri)?.readBytes() ?: return
+                if (bytes.size > 8 * 1024 * 1024) {
+                    Toast.makeText(this, "ફાઈલ 8MB થી નાની પસંદ કરો.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                selectedFileBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                selectedFileMime = contentResolver.getType(uri) ?: "image/jpeg"
+                selectedFileName = getFileName(uri)
+                attachmentLabel.text = "📎 $selectedFileName"
+                attachmentBar.visibility = View.VISIBLE
+            } catch (e: Exception) {
+                Toast.makeText(this, "ફાઈલ વાંચવામાં ભૂલ: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -427,11 +609,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .getString("chat_history", "[]") ?: "[]"
         val arr = JSONArray(saved)
         for (i in 0 until arr.length()) {
-            val obj = arr.getJSONObject(i)
-            chatHistory.put(obj)
+            chatHistory.put(arr.getJSONObject(i))
         }
         if (chatHistory.length() == 0) {
-            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v2 તૈયાર છે. હવે Dark Mode, Memory, Copy અને Voice બધું ચાલુ છે.", false, false)
+            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v3 તૈયાર છે. હવે 📎 બટનથી સીધો Photo કે PDF મોકલી શકો છો.", false, false)
         } else {
             rebuildChatBubbles()
         }
