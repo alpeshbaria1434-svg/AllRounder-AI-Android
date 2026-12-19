@@ -101,8 +101,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         titleText = TextView(this).apply {
-            text = "All-Rounder AI v5"
-            textSize = 19f
+            text = "All-Rounder AI v6 (AURA)"
+            textSize = 18.5f
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -127,7 +127,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     while (chatHistory.length() > 0) chatHistory.remove(0)
                     saveHistory()
                     chatContainer.removeAllViews()
-                    addBubble("નવી ચેટ શરૂ! હવે તમે '🧩 Mini-Tool Builder' થી પોતાના ટૂલ્સ/વિજેટ બનાવી શકો છો.", false, false)
+                    addBubble("નવી ચેટ શરૂ! હવે AURA Brain (Plan, 8-Agent Council, Research, Self-Heal) પણ લાઈવ છે.", false, false)
                 }
                 .setNegativeButton("ના", null)
                 .show()
@@ -145,7 +145,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             "💬 Personal Chat",
             "🔍 Live Google Search",
             "🏛️ Top 5 AI Council (+GPT-4o)",
-            "🌐 Web Summarizer (URL)"
+            "🌐 Web Summarizer (URL)",
+            "🧠 AURA Plan & Simulate",
+            "⚖️ AURA 8-Agent Council",
+            "🔬 AURA AI Research",
+            "🛠️ AURA Self-Heal (Error Fix)",
+            "📜 AURA Cloud Memory"
         )
         modeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, modes)
@@ -201,7 +206,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         micBtn = makeIconBtn("🎙️") { startVoiceInput() }
 
         inputBox = EditText(this).apply {
-            hint = "આદેશ આપો અથવા ટૂલ બનાવવા કહો..."
+            hint = "આદેશ આપો અથવા AURA ને કામ સોંપો..."
             textSize = 15.5f
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(12, 14, 12, 14)
@@ -247,7 +252,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(0, 32, 0, 8)
         }
         val splashSub = TextView(this).apply {
-            text = "Agent + Mini-Tool Studio v5"
+            text = "AURA Brain + Mini-Tool Studio v6"
             textSize = 14f
             setTextColor(Color.parseColor("#5F6368"))
         }
@@ -267,7 +272,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         sendBtn.setOnClickListener {
             val text = inputBox.text.toString().trim()
-            if (text.isNotEmpty() || selectedFileBase64 != null) {
+            if (modeSpinner.selectedItemPosition == 10) {
+                inputBox.setText("")
+                addBubble("📜 AURA Cloud Memory લોડ કરો", true, true)
+                sendToServer("load", 10)
+            } else if (text.isNotEmpty() || selectedFileBase64 != null) {
                 inputBox.setText("")
                 handleUserMessage(text)
             }
@@ -604,7 +613,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun sendToServer(userText: String, modeIndex: Int) {
-        val loadingMsg = if (modeIndex == 1) "🧩 તમારું Mini-Tool બનાવી રહ્યું છું..." else "🤖 એજન્ટ વિચારી રહ્યો છે..."
+        val loadingMsg = when (modeIndex) {
+            1 -> "🧩 તમારું Mini-Tool બનાવી રહ્યું છું..."
+            6 -> "🧠 AURA AST Analysis અને Multi-Possibility પ્લાન બનાવી રહ્યું છે..."
+            7 -> "⚖️ AURA 8-Agent Expert Council ચર્ચા કરી રહી છે..."
+            8 -> "🔬 AURA AI Research ચાલુ છે..."
+            9 -> "🛠️ AURA Self-Healing Engine એરરનું મૂળ કારણ શોધી રહ્યું છે..."
+            10 -> "📜 Supabase Cloud Memory લોડ થઈ રહી છે..."
+            else -> "🤖 એજન્ટ વિચારી રહ્યો છે..."
+        }
         val loadingBubble = addBubble(loadingMsg, false, false)
         sendBtn.isEnabled = false
 
@@ -634,6 +651,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     5 -> "/read-web" to JSONObject().apply {
                         put("url", userText)
                     }
+                    6 -> "/aura/plan" to JSONObject().apply {
+                        put("command", userText)
+                        put("file_path", "main.py")
+                    }
+                    7 -> "/aura/council" to JSONObject().apply {
+                        put("task", userText)
+                    }
+                    8 -> "/aura/research" to JSONObject().apply {
+                        put("topic", userText)
+                    }
+                    9 -> "/aura/heal" to JSONObject().apply {
+                        put("error_log", userText)
+                        put("file_path", "main.py")
+                    }
+                    10 -> "/aura/memory" to JSONObject()
                     else -> "/chat" to JSONObject().apply {
                         put("message", userText)
                         put("memory_context", memory)
@@ -643,13 +675,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
                 val url = URL(serverUrl + endpoint)
                 val conn = url.openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                conn.connectTimeout = 90000
-                conn.readTimeout = 90000
-                conn.doOutput = true
+                conn.connectTimeout = 150000
+                conn.readTimeout = 150000
 
-                OutputStreamWriter(conn.outputStream).use { it.write(jsonBody.toString()) }
+                if (modeIndex == 10) {
+                    conn.requestMethod = "GET"
+                } else {
+                    conn.requestMethod = "POST"
+                    conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    conn.doOutput = true
+                    OutputStreamWriter(conn.outputStream).use { it.write(jsonBody.toString()) }
+                }
 
                 val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
                 val responseText = BufferedReader(InputStreamReader(stream)).use { it.readText() }
@@ -671,6 +707,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         }
                         4 -> "👑 Master Judge નિર્ણય:\n\n" + jsonResp.optString("master_verdict", responseText)
                         5 -> "🌐 વેબસાઈટ સારાંશ:\n\n" + jsonResp.optString("summary", responseText)
+                        6 -> {
+                            val sim = jsonResp.optJSONObject("simulation")
+                            "🧠 AURA Plan & Simulation:\n\n" + (sim?.optString("response", responseText) ?: responseText)
+                        }
+                        7 -> "⚖️ AURA 8-Agent Judge નિર્ણય:\n\n" + jsonResp.optString("final_verdict", responseText)
+                        8 -> "🔬 AURA Research રિપોર્ટ:\n\n" + jsonResp.optString("response", responseText)
+                        9 -> "🛠️ AURA Self-Heal ફિક્સ:\n\n" + jsonResp.optString("response", responseText)
+                        10 -> {
+                            val logs = jsonResp.optJSONArray("logs")
+                            if (logs == null || logs.length() == 0) {
+                                "📜 Supabase Cloud Memory ખાલી છે. પહેલાં AURA Plan કે Council ચલાવો."
+                            } else {
+                                val sb = StringBuilder("📜 AURA Supabase Memory (તાજેતરના ${logs.length()} લોગ્સ):\n\n")
+                                for (i in 0 until logs.length()) {
+                                    val item = logs.getJSONObject(i)
+                                    sb.append("• [${item.optString("category").uppercase()}] ${item.optString("title")}\n")
+                                    sb.append("  Model: ${item.optString("model_used")}\n\n")
+                                }
+                                sb.toString().trim()
+                            }
+                        }
                         else -> jsonResp.optString("reply", responseText)
                     }
                     loadingBubble.text = finalReply
@@ -743,6 +800,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 prefs.edit().putString("permanent_memory", edit.text.toString().trim()).apply()
                 Toast.makeText(this, "મેમરી સેવ થઈ ગઈ!", Toast.LENGTH_SHORT).show()
             }
+            .setNeutralButton("☁️ AURA Cloud Memory") { _, _ ->
+                addBubble("📜 AURA Cloud Memory લોડ કરો", true, true)
+                sendToServer("load", 10)
+            }
             .setNegativeButton("બંધ કરો", null)
             .show()
     }
@@ -765,7 +826,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             chatHistory.put(arr.getJSONObject(i))
         }
         if (chatHistory.length() == 0) {
-            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v5 તૈયાર છે. હવે '🧩 Mini-Tool Builder' થી તમારા પોતાના ટૂલ્સ/વિજેટ બનાવો અને ઉપર 🛠️ બટનથી ગમે ત્યારે વાપરો!", false, false)
+            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v6 (AURA) તૈયાર છે. હવે તમે AURA Plan, 8-Agent Council, Research, Self-Heal અને Supabase Memory સીધા એપમાંથી વાપરી શકો છો!", false, false)
         } else {
             rebuildChatBubbles()
         }
