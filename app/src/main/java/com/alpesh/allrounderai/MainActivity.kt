@@ -21,6 +21,7 @@ import android.speech.tts.TextToSpeech
 import android.util.Base64
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
@@ -77,6 +78,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         val prefs = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
         isDarkMode = prefs.getBoolean("dark_mode", false)
@@ -241,10 +243,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         val listLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 10, 20, 10)
+            setPadding(16, 16, 16, 16)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
-        val listView = ListView(this)
+        val listView = ListView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
         val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, titles) {
             override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
                 val view = super.getView(position, convertView, parent)
@@ -287,6 +298,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             textSize = 12.5f
             setTextColor(Color.parseColor("#5F6368"))
             setPadding(0, 0, 0, 12)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         })
         listLayout.addView(listView)
 
@@ -349,16 +364,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.TOP
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
 
-        // Top Bar (LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT), no weight, stuck to top)
         headerLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 40, 28, 18)
+            setPadding(16, 16, 16, 8)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -368,6 +383,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         titleText = TextView(this).apply {
@@ -427,7 +446,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             "📜 AURA Cloud Memory",
             "💻 Dev Agent"
         )
-        // Mode Spinner with WRAP_CONTENT and weight 0f
+
         modeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, modes)
             layoutParams = LinearLayout.LayoutParams(
@@ -440,7 +459,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         headerLayout.addView(modeSpinner)
         rootLayout.addView(headerLayout)
 
-        // Chat Scroll Area (LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         scrollView = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -450,15 +468,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         chatContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 20, 24, 20)
+            setPadding(16, 12, 16, 12)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         scrollView.addView(chatContainer)
         rootLayout.addView(scrollView)
 
-        // Attachment Preview Bar
         attachmentBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(28, 12, 28, 12)
+            setPadding(16, 8, 16, 8)
             setBackgroundColor(Color.parseColor("#E8F0FE"))
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
@@ -477,16 +498,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             textSize = 16f
             setTextColor(Color.parseColor("#D93025"))
             setPadding(16, 4, 8, 4)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             setOnClickListener { clearAttachment() }
         }
         attachmentBar.addView(attachmentLabel)
         attachmentBar.addView(removeAttachBtn)
         rootLayout.addView(attachmentBar)
 
-        // Bottom Input Bar (WRAP_CONTENT, weight 0f)
         inputBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(12, 14, 14, 20)
+            setPadding(12, 8, 12, 12)
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -501,7 +525,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             hint = "આદેશ આપો અથવા AURA ને કામ સોંપો..."
             textSize = 15.5f
             setBackgroundColor(Color.TRANSPARENT)
-            setPadding(12, 14, 12, 14)
+            setPadding(12, 8, 12, 8)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
@@ -513,7 +537,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 setColor(Color.parseColor("#1A73E8"))
                 cornerRadius = 50f
             }
-            layoutParams = LinearLayout.LayoutParams(115, 105)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                width = 115
+                height = 105
+            }
         }
 
         inputBar.addView(attachBtn)
@@ -522,7 +552,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         inputBar.addView(sendBtn)
         rootLayout.addView(inputBar)
 
-        // Splash Screen Overlay
         val splashLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -582,7 +611,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             textSize = 15.5f
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(4, 4, 4, 4)
-            layoutParams = LinearLayout.LayoutParams(86, 86)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                width = 86
+                height = 86
+            }
             setOnClickListener { onClick() }
         }
     }
@@ -594,7 +629,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setTextColor(Color.parseColor("#1A73E8"))
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(6, 4, 6, 4)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 86)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                height = 86
+            }
             setOnClickListener { onClick() }
         }
     }
@@ -954,6 +994,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.VERTICAL
             gravity = if (isUser) Gravity.END else Gravity.START
             setPadding(0, 10, 0, 10)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         val bubbleBg = when {
@@ -975,6 +1019,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setTextColor(Color.parseColor(textCol))
             setPadding(30, 22, 30, 22)
             setTextIsSelectable(true)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(bubbleBg))
                 cornerRadius = 34f
@@ -985,6 +1033,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(8, 4, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         if (!isUser) {
@@ -993,6 +1045,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 textSize = 12.5f
                 setTextColor(Color.parseColor("#1A73E8"))
                 setPadding(12, 6, 24, 6)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
                 setOnClickListener {
                     val cb = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cb.setPrimaryClip(ClipData.newPlainText("AI Reply", tv.text))
@@ -1004,6 +1060,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 textSize = 12.5f
                 setTextColor(Color.parseColor("#1A73E8"))
                 setPadding(12, 6, 12, 6)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
                 setOnClickListener {
                     tts.speak(tv.text.toString(), TextToSpeech.QUEUE_FLUSH, null, null)
                 }
@@ -1017,11 +1077,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             textSize = 12.5f
             setTextColor(Color.parseColor("#1A73E8"))
             setPadding(12, 6, 20, 6)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             setOnClickListener {
                 val editInput = EditText(this@MainActivity).apply {
                     setText(tv.text.toString())
                     setPadding(30, 20, 30, 20)
                     textSize = 15f
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
                 }
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("✏️ મેસેજ સુધારો")
@@ -1054,6 +1122,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             textSize = 12.5f
             setTextColor(Color.parseColor("#D93025"))
             setPadding(12, 6, 12, 6)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("🗑️ મેસેજ ડિલીટ કરો?")
@@ -1281,6 +1353,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setText(mem)
             hint = "તમારી યાદ રાખવા જેવી વાતો અહીં લખો..."
             setPadding(40, 30, 40, 30)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         AlertDialog.Builder(this)
             .setTitle("🧠 Permanent Memory")
@@ -1332,7 +1408,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val res = tts.setLanguage(Locale("gu", "IN"))
-            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.setLanguage(Locale(
                     "hi",
                     "IN"
