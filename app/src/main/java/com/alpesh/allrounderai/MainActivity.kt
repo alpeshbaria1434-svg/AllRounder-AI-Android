@@ -62,9 +62,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var isDarkMode = false
     private val chatHistory = JSONArray()
 
-    private var selectedFileBase64: String?
-    private var selectedFileMime: String?
-    private var selectedFileName: String?
+    private var selectedFileBase64: String? = null
+    private var selectedFileMime: String? = null
+    private var selectedFileName: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
