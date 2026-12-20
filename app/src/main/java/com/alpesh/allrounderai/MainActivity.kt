@@ -241,7 +241,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             return
         }
 
-        // Custom view with list and delete options per item
         val listLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 10, 20, 10)
@@ -268,8 +267,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             dialogHolder[0]?.dismiss()
         }
 
-        // Long click or individual delete button via a secondary choice dialog or custom adapter
-        // To keep it simple and robust, let's present each chat with a delete action or long-press
         listView.setOnItemLongClickListener { _, _, position, _ ->
             val sObj = updatedSessions.getJSONObject(position)
             val chatId = sObj.optString("chatId")
@@ -932,6 +929,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             updateCurrentSessionInStorage()
         }
 
+        val messageIndex = chatHistory.length() - 1
+
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = if (isUser) Gravity.END else Gravity.START
@@ -964,11 +963,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         container.addView(tv)
 
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(8, 4, 0, 0)
+        }
+
         if (!isUser) {
-            val actionRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(8, 4, 0, 0)
-            }
             val copyBtn = TextView(this).apply {
                 text = "📋 કોપી"
                 textSize = 12.5f
@@ -991,8 +991,79 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             actionRow.addView(copyBtn)
             actionRow.addView(speakBtn)
-            container.addView(actionRow)
         }
+
+        val editBtn = TextView(this).apply {
+            text = "✏️ Edit"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#1A73E8"))
+            setPadding(12, 6, 20, 6)
+            setOnClickListener {
+                val editInput = EditText(this@MainActivity).apply {
+                    setText(tv.text.toString())
+                    setPadding(30, 20, 30, 20)
+                    textSize = 15f
+                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("✏️ મેસેજ સુધારો")
+                    .setView(editInput)
+                    .setPositiveButton("Save & Resend") { _, _ ->
+                        val newText = editInput.text.toString().trim()
+                        if (newText.isNotEmpty()) {
+                            // Find exact index in chatHistory matching this bubble
+                            var targetIdx = -1
+                            for (k in 0 until chatHistory.length()) {
+                                val itemObj = chatHistory.optJSONObject(k)
+                                if (itemObj != null && itemObj.optString("msg") == tv.text.toString() && itemObj.optBoolean("user", false) == isUser) {
+                                    targetIdx = k
+                                    break
+                                }
+                            }
+                            if (targetIdx != -1) {
+                                chatHistory.remove(targetIdx)
+                            }
+                            rebuildChatBubbles()
+                            handleUserMessage(newText)
+                        }
+                    }
+                    .setNegativeButton("કેન્સલ", null)
+                    .show()
+            }
+        }
+
+        val deleteBtn = TextView(this).apply {
+            text = "🗑️ Delete"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#D93025"))
+            setPadding(12, 6, 12, 6)
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("🗑️ મેસેજ ડિલીટ કરો?")
+                    .setMessage("શું તમે આ મેસેજ ચેટમાંથી ડિલીટ કરવા માંગો છો?")
+                    .setPositiveButton("હા") { _, _ ->
+                        var targetIdx = -1
+                        for (k in 0 until chatHistory.length()) {
+                            val itemObj = chatHistory.optJSONObject(k)
+                            if (itemObj != null && itemObj.optString("msg") == tv.text.toString() && itemObj.optBoolean("user", false) == isUser) {
+                                targetIdx = k
+                                break
+                            }
+                        }
+                        if (targetIdx != -1) {
+                            chatHistory.remove(targetIdx)
+                            updateCurrentSessionInStorage()
+                        }
+                        rebuildChatBubbles()
+                        Toast.makeText(this@MainActivity, "મેસેજ ડિલીટ થઈ ગયો.", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("ના", null)
+                    .show()
+            }
+        }
+
+        actionRow.addView(editBtn)
+        actionRow.addView(deleteBtn)
+        container.addView(actionRow)
 
         chatContainer.addView(container)
         scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
@@ -1244,7 +1315,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (status == TextToSpeech.SUCCESS) {
             val res = tts.setLanguage(Locale("gu", "IN"))
             if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts.setLanguage(Locale("hi", "IN"))
+                tts.setLanguage(Locale(
+                    "hi",
+                    "IN"
+                ))
             }
         }
     }
