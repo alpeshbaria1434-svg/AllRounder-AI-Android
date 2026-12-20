@@ -66,6 +66,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var selectedFileMime: String? = null
     private var selectedFileName: String? = null
 
+    private val dynamicModesMap = mutableMapOf<String, String>()
+    private val staticModesCount = 12
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -76,6 +79,50 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         buildUIWithSplash()
         loadHistory()
         applyTheme()
+        fetchDynamicModes()
+    }
+
+    private fun fetchDynamicModes() {
+        Thread {
+            try {
+                val url = URL("https://allrounder-ai-servers.onrender.com/aura/dynamic-modes")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "GET"
+                conn.connectTimeout = 10000
+                conn.readTimeout = 10000
+
+                if (conn.responseCode in 200..299) {
+                    val responseText = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
+                    val jsonObj = JSONObject(responseText)
+                    val modesArr = jsonObj.optJSONArray("modes")
+                    if (modesArr != null) {
+                        val newNames = mutableListOf<String>()
+                        for (i in 0 until modesArr.length()) {
+                            val item = modesArr.getJSONObject(i)
+                            val name = item.optString("name")
+                            val id = item.optString("id")
+                            if (name.isNotEmpty() && id.isNotEmpty()) {
+                                dynamicModesMap[name] = id
+                                newNames.add(name)
+                            }
+                        }
+                        if (newNames.isNotEmpty()) {
+                            runOnUiThread {
+                                val currentAdapter = modeSpinner.adapter as? ArrayAdapter<String>
+                                if (currentAdapter != null) {
+                                    for (name in newNames) {
+                                        currentAdapter.add(name)
+                                    }
+                                    currentAdapter.notifyDataSetChanged()
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // Fail silently
+            }
+        }.start()
     }
 
     private fun buildUIWithSplash() {
@@ -139,7 +186,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         topRow.addView(memoryBtn)
         topRow.addView(clearBtn)
 
-        val modes = arrayOf(
+        val modes = mutableListOf(
             "🤖 AI Agent (Auto-Action)",
             "🧩 Mini-Tool Builder (Widgets)",
             "💬 Personal Chat",
@@ -273,7 +320,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         sendBtn.setOnClickListener {
             val text = inputBox.text.toString().trim()
-            if (modeSpinner.selectedItemPosition == 10) {
+            val selectedPos = modeSpinner.selectedItemPosition
+            if (selectedPos == 10) {
                 inputBox.setText("")
                 addBubble("📜 AURA Cloud Memory લોડ કરો", true, true)
                 sendToServer("load", 10)
@@ -421,7 +469,60 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
         addBubble(text, true, true)
-        sendToServer(text, modeSpinner.selectedItemPosition)
+        
+        val selectedPos = modeSpinner.selectedItemPosition
+        val selectedName = modeSpinner.selectedItem?.toString() ?: ""
+        if (selectedPos >= staticModesCount && dynamicModesMap.containsKey(selectedName)) {
+            val modeId = dynamicModesMap[selectedName] ?: ""
+            sendDynamicRunToServer(modeId, text)
+        } else {
+            sendToServer(text, selectedPos)
+        }
+    }
+
+    private fun sendDynamicRunToServer(modeId: String, userMessage: String) {
+        val loadingBubble = addBubble("🤖 ડાયનામિક મોડ એજન્ટ કામ કરી રહ્યો છે...", false, false)
+        sendBtn.isEnabled = false
+
+        Thread {
+            try {
+                val jsonBody = JSONObject().apply {
+                    put("mode", modeId)
+                    put("message", userMessage)
+                }
+
+                val url = URL("https://allrounder-ai-servers.onrender.com/aura/dynamic-run")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8"
+                conn.connectTimeout = 60000
+                conn.readTimeout = 60000
+                conn.doOutput = true
+
+                OutputStreamWriter(conn.outputStream).use { it.write(jsonBody.toString()) }
+
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val responseText = BufferedReader(InputStreamReader(stream)).use { it.readText() }
+                val jsonResp = JSONObject(responseText)
+                val reply = jsonResp.optString("reply", responseText)
+
+                runOnUiThread {
+                    loadingBubble.text = reply
+                    chatHistory.put(JSONObject().apply {
+                        put("msg", reply)
+                        put("user", false)
+                    })
+                    saveHistory()
+                    sendBtn.isEnabled = true
+                    scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    loadingBubble.text = "⚠️ ડાયનામિક રન એરર: ${e.message}"
+                    sendBtn.isEnabled = true
+                }
+            }
+        }.start()
     }
 
     private fun executeAgentAction(jsonResp: JSONObject): String {
