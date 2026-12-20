@@ -62,9 +62,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var isDarkMode = false
     private val chatHistory = JSONArray()
 
-    private var selectedFileBase64: String? = null
-    private var selectedFileMime: String? = null
-    private var selectedFileName: String? = null
+    private var selectedFileBase64: String?
+    private var selectedFileMime: String?
+    private var selectedFileName: String?
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -150,7 +150,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             "⚖️ AURA 8-Agent Council",
             "🔬 AURA AI Research",
             "🛠️ AURA Self-Heal (Error Fix)",
-            "📜 AURA Cloud Memory"
+            "📜 AURA Cloud Memory",
+            "💻 Dev Agent"
         )
         modeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, modes)
@@ -620,6 +621,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             8 -> "🔬 AURA AI Research ચાલુ છે..."
             9 -> "🛠️ AURA Self-Healing Engine એરરનું મૂળ કારણ શોધી રહ્યું છે..."
             10 -> "📜 Supabase Cloud Memory લોડ થઈ રહી છે..."
+            11 -> "💻 Dev Agent કામ કરી રહ્યો છે..."
             else -> "🤖 એજન્ટ વિચારી રહ્યો છે..."
         }
         val loadingBubble = addBubble(loadingMsg, false, false)
@@ -666,6 +668,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         put("file_path", "main.py")
                     }
                     10 -> "/aura/memory" to JSONObject()
+                    11 -> "/aura/dev-agent" to JSONObject().apply {
+                        put("command", userText)
+                        put("repo", if (userText.contains("server", ignoreCase = true)) "AllRounder-AI-Servers" else "AllRounder-AI-Android")
+                        put("file_path", "")
+                    }
                     else -> "/chat" to JSONObject().apply {
                         put("message", userText)
                         put("memory_context", memory)
@@ -727,6 +734,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 }
                                 sb.toString().trim()
                             }
+                        }
+                        11 -> {
+                            val status = jsonResp.optString("status", "success")
+                            val action = jsonResp.optString("action", "none")
+                            val path = jsonResp.optString("path", "none")
+                            val summary = jsonResp.optString("summary", responseText)
+                            "💻 Dev Agent Response:\n\nStatus: $status\nAction: $action\nPath: $path\nSummary: $summary"
                         }
                         else -> jsonResp.optString("reply", responseText)
                     }
