@@ -435,6 +435,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         topRow.addView(memoryBtn)
         topRow.addView(clearBtn)
 
+        headerLayout.addView(topRow)
+        rootLayout.addView(headerLayout)
+
         val modes = mutableListOf(
             "🤖 AI Agent (Auto-Action)",
             "🧩 Mini-Tool Builder (Widgets)",
@@ -450,19 +453,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             "💻 Dev Agent"
         )
 
-        val fixedSpinnerHeight = (48 * resources.displayMetrics.density).toInt()
         modeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, modes)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                fixedSpinnerHeight,
-                0f
+                (48 * resources.displayMetrics.density).toInt()
             )
+            visibility = View.VISIBLE
         }
 
-        headerLayout.addView(topRow)
-        headerLayout.addView(modeSpinner)
-        rootLayout.addView(headerLayout)
+        rootLayout.addView(modeSpinner)
 
         scrollView = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
