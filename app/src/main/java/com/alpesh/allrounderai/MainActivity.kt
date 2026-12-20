@@ -33,6 +33,7 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import java.util.UUID
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
@@ -56,11 +57,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var themeBtn: Button
     private lateinit var memoryBtn: Button
     private lateinit var clearBtn: Button
+    private lateinit var chatsBtn: Button
+    private lateinit var newChatBtn: Button
     private lateinit var modeSpinner: Spinner
 
     private lateinit var tts: TextToSpeech
     private var isDarkMode = false
     private val chatHistory = JSONArray()
+
+    private var currentChatId: String = ""
+    private var currentChatTitle: String = "નવી ચેટ"
 
     private var selectedFileBase64: String? = null
     private var selectedFileMime: String? = null
@@ -76,10 +82,228 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         isDarkMode = prefs.getBoolean("dark_mode", false)
         tts = TextToSpeech(this, this)
 
+        initCurrentChat()
         buildUIWithSplash()
         loadHistory()
         applyTheme()
         fetchDynamicModes()
+    }
+
+    private fun initCurrentChat() {
+        val prefs = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+        currentChatId = prefs.getString("current_chat_id", "") ?: ""
+        if (currentChatId.isEmpty()) {
+            currentChatId = UUID.randomUUID().toString()
+            currentChatTitle = "નવી ચેટ"
+            prefs.edit().putString("current_chat_id", currentChatId).apply()
+        } else {
+            // Load title from stored sessions if available
+            val sessionsArr = getAllChatSessions()
+            var foundTitle = ""
+            for (i in 0 until sessionsArr.length()) {
+                val sObj = sessionsArr.getJSONObject(i)
+                if (sObj.optString("chatId") == currentChatId) {
+                    foundTitle = sObj.optString("title", "નવી ચેટ")
+                    break
+                }
+            }
+            currentChatTitle = if (foundTitle.isNotEmpty()) foundTitle else "નવી ચેટ"
+        }
+    }
+
+    private fun getAllChatSessions(): JSONArray {
+        val prefs = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+        val raw = prefs.getString("all_chat_sessions", "[]") ?: "[]"
+        return JSONArray(raw)
+    }
+
+    private fun saveAllChatSessions(sessions: JSONArray) {
+        val prefs = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("all_chat_sessions", sessions.toString()).apply()
+    }
+
+    private fun updateCurrentSessionInStorage() {
+        val sessions = getAllChatSessions()
+        val newSessions = JSONArray()
+        var found = false
+
+        // Derive title from first user message if current title is default
+        if (currentChatTitle == "નવી ચેટ" || currentChatTitle.isEmpty()) {
+            for (i in 0 until chatHistory.length()) {
+                val obj = chatHistory.getJSONObject(i)
+                if (obj.optBoolean("user", false)) {
+                    val msgText = obj.optString("msg", "")
+                    if (msgText.isNotEmpty()) {
+                        currentChatTitle = if (msgText.length > 25) msgText.substring(0, 25) + "..." else msgText
+                        break
+                    }
+                }
+            }
+        }
+
+        for (i in 0 until sessions.length()) {
+            val sObj = sessions.getJSONObject(i)
+            if (sObj.optString("chatId") == currentChatId) {
+                sObj.put("title", currentChatTitle)
+                sObj.put("messages", JSONArray(chatHistory.toString()))
+                newSessions.put(sObj)
+                found = true
+            } else {
+                newSessions.put(sObj)
+            }
+        }
+
+        if (!found) {
+            val newObj = JSONObject().apply {
+                put("chatId", currentChatId)
+                put("title", currentChatTitle)
+                put("messages", JSONArray(chatHistory.toString()))
+            }
+            newSessions.put(newObj)
+        }
+        saveAllChatSessions(newSessions)
+    }
+
+    private fun createNewChat() {
+        currentChatId = UUID.randomUUID().toString()
+        currentChatTitle = "નવી ચેટ"
+        val prefs = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("current_chat_id", currentChatId).apply()
+
+        while (chatHistory.length() > 0) chatHistory.remove(0)
+        chatContainer.removeAllViews()
+        addBubble(
+            "નવી ચેટ શરૂ! હવે AURA Brain (Plan, 8-Agent Council, Research, Self-Heal) પણ લાઈવ છે.",
+            false,
+            true
+        )
+    }
+
+    private fun switchChat(targetChatId: String) {
+        val sessions = getAllChatSessions()
+        for (i in 0 until sessions.length()) {
+            val sObj = sessions.getJSONObject(i)
+            if (sObj.optString("chatId") == targetChatId) {
+                currentChatId = targetChatId
+                currentChatTitle = sObj.optString("title", "નવી ચેટ")
+                val prefs = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
+                prefs.edit().putString("current_chat_id", currentChatId).apply()
+
+                while (chatHistory.length() > 0) chatHistory.remove(0)
+                val msgs = sObj.optJSONArray("messages") ?: JSONArray()
+                for (j in 0 until msgs.length()) {
+                    chatHistory.put(msgs.getJSONObject(j))
+                }
+                rebuildChatBubbles()
+                break
+            }
+        }
+    }
+
+    private fun deleteSingleChat(targetChatId: String) {
+        val sessions = getAllChatSessions()
+        val newSessions = JSONArray()
+        for (i in 0 until sessions.length()) {
+            val sObj = sessions.getJSONObject(i)
+            if (sObj.optString("chatId") != targetChatId) {
+                newSessions.put(sObj)
+            }
+        }
+        saveAllChatSessions(newSessions)
+
+        if (currentChatId == targetChatId) {
+            if (newSessions.length() > 0) {
+                val first = newSessions.getJSONObject(0)
+                switchChat(first.optString("chatId"))
+            } else {
+                createNewChat()
+            }
+        }
+    }
+
+    private fun showChatsDialog() {
+        val sessions = getAllChatSessions()
+        if (sessions.length() == 0) {
+            createNewChat()
+        }
+
+        val updatedSessions = getAllChatSessions()
+        val count = updatedSessions.length()
+        val titles = Array(count) { i -> updatedSessions.getJSONObject(i).optString("title", "ચેટ") }
+
+        val builder = AlertDialog.Builder(this)
+        builder.setTitle("☰ બધી ચેટ્સ ($count)")
+
+        if (count == 0) {
+            builder.setMessage("કોઈ સેવ કરેલી ચેટ નથી.")
+            builder.setPositiveButton("બંધ કરો", null)
+            builder.show()
+            return
+        }
+
+        // Custom view with list and delete options per item
+        val listLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 10, 20, 10)
+        }
+
+        val listView = ListView(this)
+        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, titles) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val view = super.getView(position, convertView, parent)
+                val tv = view.findViewById<TextView>(android.R.id.text1)
+                tv.textSize = 15f
+                tv.setTextColor(if (isDarkMode) Color.parseColor("#E3E3E3") else Color.parseColor("#1F1F1F"))
+                return view
+            }
+        }
+        listView.adapter = adapter
+
+        val dialogHolder = arrayOf<AlertDialog?>(null)
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val sObj = updatedSessions.getJSONObject(position)
+            val chatId = sObj.optString("chatId")
+            switchChat(chatId)
+            dialogHolder[0]?.dismiss()
+        }
+
+        // Long click or individual delete button via a secondary choice dialog or custom adapter
+        // To keep it simple and robust, let's present each chat with a delete action or long-press
+        listView.setOnItemLongClickListener { _, _, position, _ ->
+            val sObj = updatedSessions.getJSONObject(position)
+            val chatId = sObj.optString("chatId")
+            val chatTitle = sObj.optString("title", "ચેટ")
+            AlertDialog.Builder(this)
+                .setTitle("ડિલીટ કરો?")
+                .setMessage("શું તમે '$chatTitle' ડિલીટ કરવા માંગો છો?")
+                .setPositiveButton("હા") { _, _ ->
+                    deleteSingleChat(chatId)
+                    dialogHolder[0]?.dismiss()
+                    showChatsDialog()
+                }
+                .setNegativeButton("ના", null)
+                .show()
+            true
+        }
+
+        listLayout.addView(TextView(this).apply {
+            text = "ટિપ: કોઈ પણ ચેટ ખોલવા માટે ક્લિક કરો. ડિલીટ કરવા માટે લાંબો સમય દબાવો (Long Press) અથવા નીચે બટન વાપરો."
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#5F6368"))
+            setPadding(0, 0, 0, 12)
+        })
+        listLayout.addView(listView)
+
+        builder.setView(listLayout)
+        builder.setPositiveButton("બંધ કરો", null)
+        builder.setNegativeButton("➕ નવી ચેટ") { _, _ ->
+            createNewChat()
+        }
+
+        val dialog = builder.create()
+        dialogHolder[0] = dialog
+        dialog.show()
     }
 
     private fun fetchDynamicModes() {
@@ -154,6 +378,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
+        chatsBtn = makeTextIconBtn("☰ Chats") { showChatsDialog() }
+        newChatBtn = makeTextIconBtn("➕ New Chat") { createNewChat() }
         toolsBtn = makeIconBtn("🛠️") { showSavedToolsDialog() }
 
         themeBtn = makeIconBtn("🌙") {
@@ -169,18 +395,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         clearBtn = makeIconBtn("🗑️") {
             AlertDialog.Builder(this)
                 .setTitle("ચેટ સાફ કરો?")
-                .setMessage("શું બધી જૂની ચેટ હિસ્ટ્રી ડિલીટ કરવી છે?")
+                .setMessage("શું આ ચેટની હિસ્ટ્રી ડિલીટ કરવી છે?")
                 .setPositiveButton("હા") { _, _ ->
                     while (chatHistory.length() > 0) chatHistory.remove(0)
-                    saveHistory()
+                    updateCurrentSessionInStorage()
                     chatContainer.removeAllViews()
-                    addBubble("નવી ચેટ શરૂ! હવે AURA Brain (Plan, 8-Agent Council, Research, Self-Heal) પણ લાઈવ છે.", false, false)
+                    addBubble("નવી ચેટ શરૂ! હવે AURA Brain (Plan, 8-Agent Council, Research, Self-Heal) પણ લાઈવ છે.", false, true)
                 }
                 .setNegativeButton("ના", null)
                 .show()
         }
 
         topRow.addView(titleText)
+        topRow.addView(chatsBtn)
+        topRow.addView(newChatBtn)
         topRow.addView(toolsBtn)
         topRow.addView(themeBtn)
         topRow.addView(memoryBtn)
@@ -339,6 +567,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(4, 4, 4, 4)
             layoutParams = LinearLayout.LayoutParams(86, 86)
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun makeTextIconBtn(label: String, onClick: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#1A73E8"))
+            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(6, 4, 6, 4)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 86)
             setOnClickListener { onClick() }
         }
     }
@@ -514,7 +754,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         put("msg", reply)
                         put("user", false)
                     })
-                    saveHistory()
+                    updateCurrentSessionInStorage()
                     sendBtn.isEnabled = true
                     scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
                 }
@@ -558,7 +798,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
-        // Search installed applications by app label (case-insensitive)
         try {
             val installedApps = packageManager.getInstalledApplications(0)
             for (appInfo in installedApps) {
@@ -575,7 +814,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             // Fallback gracefully
         }
 
-        // Fallback to Settings if app cannot be found
         startActivity(Intent(Settings.ACTION_SETTINGS))
     }
 
@@ -672,7 +910,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         put("msg", finalReply)
                         put("user", false)
                     })
-                    saveHistory()
+                    updateCurrentSessionInStorage()
                     sendBtn.isEnabled = true
                     scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
                 }
@@ -691,7 +929,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 put("msg", message)
                 put("user", isUser)
             })
-            saveHistory()
+            updateCurrentSessionInStorage()
         }
 
         val container = LinearLayout(this).apply {
@@ -897,7 +1135,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         put("msg", finalReply)
                         put("user", false)
                     })
-                    saveHistory()
+                    updateCurrentSessionInStorage()
                     sendBtn.isEnabled = true
                     scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
                 }
@@ -970,25 +1208,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .show()
     }
 
-    private fun saveHistory() {
-        val trimmed = JSONArray()
-        val start = maxOf(0, chatHistory.length() - 40)
-        for (i in start until chatHistory.length()) {
-            trimmed.put(chatHistory.getJSONObject(i))
-        }
-        getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
-            .edit().putString("chat_history", trimmed.toString()).apply()
-    }
-
     private fun loadHistory() {
-        val saved = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
-            .getString("chat_history", "[]") ?: "[]"
-        val arr = JSONArray(saved)
-        for (i in 0 until arr.length()) {
-            chatHistory.put(arr.getJSONObject(i))
+        val sessions = getAllChatSessions()
+        var foundMessages: JSONArray? = null
+        for (i in 0 until sessions.length()) {
+            val sObj = sessions.getJSONObject(i)
+            if (sObj.optString("chatId") == currentChatId) {
+                foundMessages = sObj.optJSONArray("messages")
+                break
+            }
         }
+
+        if (foundMessages != null) {
+            for (i in 0 until foundMessages.length()) {
+                chatHistory.put(foundMessages.getJSONObject(i))
+            }
+        }
+
         if (chatHistory.length() == 0) {
-            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v6 (AURA) તૈયાર છે. હવે તમે AURA Plan, 8-Agent Council, Research, Self-Heal અને Supabase Memory સીધા એપમાંથી વાપરી શકો છો!", false, false)
+            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v6 (AURA) તૈયાર છે. હવે તમે AURA Plan, 8-Agent Council, Research, Self-Heal અને Supabase Memory સીધા એપમાંથી વાપરી શકો છો!", false, true)
         } else {
             rebuildChatBubbles()
         }
