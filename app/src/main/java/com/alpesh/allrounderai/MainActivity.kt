@@ -371,12 +371,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             )
         }
 
+        val fixedHeaderHeight = (56 * resources.displayMetrics.density).toInt()
         headerLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 16, 16, 8)
+            setPadding(16, 8, 16, 8)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                fixedHeaderHeight,
+                0f
             )
         }
 
@@ -385,7 +387,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0f
             )
         }
 
@@ -447,11 +450,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             "💻 Dev Agent"
         )
 
+        val fixedSpinnerHeight = (48 * resources.displayMetrics.density).toInt()
         modeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, modes)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                fixedSpinnerHeight,
+                0f
             )
         }
 
