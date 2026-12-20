@@ -97,7 +97,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             currentChatTitle = "નવી ચેટ"
             prefs.edit().putString("current_chat_id", currentChatId).apply()
         } else {
-            // Load title from stored sessions if available
             val sessionsArr = getAllChatSessions()
             var foundTitle = ""
             for (i in 0 until sessionsArr.length()) {
@@ -127,7 +126,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val newSessions = JSONArray()
         var found = false
 
-        // Derive title from first user message if current title is default
         if (currentChatTitle == "નવી ચેટ" || currentChatTitle.isEmpty()) {
             for (i in 0 until chatHistory.length()) {
                 val obj = chatHistory.getJSONObject(i)
@@ -357,10 +355,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             )
         }
 
-        // Top Bar
+        // Top Bar (LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT), no weight, stuck to top)
         headerLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(28, 40, 28, 18)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         val topRow = LinearLayout(this).apply {
@@ -425,17 +427,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             "📜 AURA Cloud Memory",
             "💻 Dev Agent"
         )
+        // Mode Spinner with WRAP_CONTENT and weight 0f
         modeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, modes)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         headerLayout.addView(topRow)
         headerLayout.addView(modeSpinner)
         rootLayout.addView(headerLayout)
 
-        // Chat Scroll Area
+        // Chat Scroll Area (LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         scrollView = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
         }
         chatContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -451,6 +462,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setBackgroundColor(Color.parseColor("#E8F0FE"))
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         attachmentLabel = TextView(this).apply {
             textSize = 13.5f
@@ -468,11 +483,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         attachmentBar.addView(removeAttachBtn)
         rootLayout.addView(attachmentBar)
 
-        // Bottom Input Bar
+        // Bottom Input Bar (WRAP_CONTENT, weight 0f)
         inputBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(12, 14, 14, 20)
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         attachBtn = makeIconBtn("📎") { pickFile() }
@@ -1010,7 +1029,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     .setPositiveButton("Save & Resend") { _, _ ->
                         val newText = editInput.text.toString().trim()
                         if (newText.isNotEmpty()) {
-                            // Find exact index in chatHistory matching this bubble
                             var targetIdx = -1
                             for (k in 0 until chatHistory.length()) {
                                 val itemObj = chatHistory.optJSONObject(k)
