@@ -527,6 +527,58 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    private fun openInstalledApp(appName: String) {
+        val lowerName = appName.lowercase().trim()
+        val pkgMap = mapOf(
+            "whatsapp" to "com.whatsapp",
+            "chrome" to "com.android.chrome",
+            "youtube" to "com.google.android.youtube",
+            "instagram" to "com.instagram.android",
+            "facebook" to "com.facebook.katana",
+            "telegram" to "org.telegram.messenger"
+        )
+
+        when (lowerName) {
+            "camera" -> {
+                startActivity(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
+                return
+            }
+            "settings" -> {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+                return
+            }
+        }
+
+        val pkg = pkgMap[lowerName]
+        if (pkg != null) {
+            val intent = packageManager.getLaunchIntentForPackage(pkg)
+            if (intent != null) {
+                startActivity(intent)
+                return
+            }
+        }
+
+        // Search installed applications by app label (case-insensitive)
+        try {
+            val installedApps = packageManager.getInstalledApplications(0)
+            for (appInfo in installedApps) {
+                val label = packageManager.getApplicationLabel(appInfo).toString().lowercase()
+                if (label.contains(lowerName)) {
+                    val launchIntent = packageManager.getLaunchIntentForPackage(appInfo.packageName)
+                    if (launchIntent != null) {
+                        startActivity(launchIntent)
+                        return
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // Fallback gracefully
+        }
+
+        // Fallback to Settings if app cannot be found
+        startActivity(Intent(Settings.ACTION_SETTINGS))
+    }
+
     private fun executeAgentAction(jsonResp: JSONObject): String {
         val action = jsonResp.optString("action", "chat")
         val target = jsonResp.optString("target", "").trim()
@@ -554,9 +606,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     "⏰ $target નો એલાર્મ સેટ કરી રહ્યું છું...\n\n$reply"
                 }
                 "open_whatsapp" -> {
-                    val uri = Uri.parse("https://api.whatsapp.com/send?text=" + Uri.encode(target))
-                    startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    "💬 WhatsApp ખોલી રહ્યું છું...\n\n$reply"
+                    if (target.isNotEmpty() && (target.any { it.isDigit() } || target.startsWith("+"))) {
+                        val uri = Uri.parse("https://api.whatsapp.com/send?phone=" + Uri.encode(target) + "&text=" + Uri.encode(extra))
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        "💬 WhatsApp પર મેસેજ મોકલી રહ્યો છું...\n\n$reply"
+                    } else {
+                        openInstalledApp("whatsapp")
+                        "💬 WhatsApp ખોલી રહ્યું છું...\n\n$reply"
+                    }
                 }
                 "open_url" -> {
                     val cleanUrl = if (target.startsWith("http")) target else "https://$target"
@@ -568,20 +625,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     "📞 ડાયલર ખોલી રહ્યું છું: $target\n\n$reply"
                 }
                 "open_app" -> {
-                    when (target.lowercase()) {
-                        "camera" -> startActivity(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
-                        "settings" -> startActivity(Intent(Settings.ACTION_SETTINGS))
-                        "maps" -> {
-                            val mapUri = Uri.parse("geo:0,0?q=" + Uri.encode(extra))
-                            startActivity(Intent(Intent.ACTION_VIEW, mapUri))
-                        }
-                        "calculator" -> {
-                            val calc = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
-                            startActivity(calc)
-                        }
-                        else -> startActivity(Intent(Settings.ACTION_SETTINGS))
-                    }
-                    "📱 એપ ખોલી રહ્યું છું...\n\n$reply"
+                    openInstalledApp(target)
+                    "📱 '$target' એપ ખોલી રહ્યું છું...\n\n$reply"
                 }
                 else -> reply
             }
