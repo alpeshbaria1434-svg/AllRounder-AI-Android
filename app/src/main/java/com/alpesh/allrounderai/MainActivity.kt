@@ -773,6 +773,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         
         val selectedPos = modeSpinner.selectedItemPosition
         val selectedName = modeSpinner.selectedItem?.toString() ?: ""
+        
+        // 1) AI Agent મોડમાં જો યુઝરના મેસેજમાં 'ખોલો' અથવા 'open' હોય, તો સીધું openInstalledApp(appName) કોલ કર.
+        if (selectedPos == 0) {
+            val lowerText = text.lowercase()
+            if (lowerText.contains("ખોલો") || lowerText.contains("open")) {
+                val appName = lowerText.replace("ખોલો", "")
+                    .replace("open", "")
+                    .replace("એપ", "")
+                    .replace("app", "")
+                    .trim()
+                openInstalledApp(appName)
+                return
+            }
+        }
+
         if (selectedPos >= staticModesCount && dynamicModesMap.containsKey(selectedName)) {
             val modeId = dynamicModesMap[selectedName] ?: ""
             sendDynamicRunToServer(modeId, text)
@@ -830,35 +845,48 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun openInstalledApp(appName: String) {
         val lowerName = appName.lowercase().trim()
+        
+        // 2) openInstalledApp ફંક્શનમાં પહેલા જાણીતી એપ્સના પેકેજ નામ મેપ કર
         val pkgMap = mapOf(
+            "youtube" to "com.google.android.youtube",
             "whatsapp" to "com.whatsapp",
             "chrome" to "com.android.chrome",
-            "youtube" to "com.google.android.youtube",
-            "instagram" to "com.instagram.android",
-            "facebook" to "com.facebook.katana",
-            "telegram" to "org.telegram.messenger"
+            "instagram" to "com.instagram.android"
         )
 
-        when (lowerName) {
-            "camera" -> {
-                startActivity(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
-                return
-            }
-            "settings" -> {
+        if (lowerName.contains("settings") || lowerName.contains("સેટિંગ્સ")) {
+            try {
                 startActivity(Intent(Settings.ACTION_SETTINGS))
-                return
+                addBubble("settings ખોલી રહ્યો છું...", false, true)
+            } catch (e: Exception) {
+                addBubble("એપ મળી નથી", false, true)
+            }
+            return
+        }
+
+        var pkg = pkgMap[lowerName]
+        for ((key, value) in pkgMap) {
+            if (lowerName.contains(key)) {
+                pkg = value
+                break
             }
         }
 
-        val pkg = pkgMap[lowerName]
         if (pkg != null) {
-            val intent = packageManager.getLaunchIntentForPackage(pkg)
-            if (intent != null) {
-                startActivity(intent)
-                return
+            try {
+                val intent = packageManager.getLaunchIntentForPackage(pkg)
+                if (intent != null) {
+                    startActivity(intent)
+                    val displayAppName = pkgMap.entries.find { it.value == pkg }?.key?.capitalize() ?: appName
+                    addBubble("$displayAppName ખોલી રહ્યો છું...", false, true)
+                    return
+                }
+            } catch (e: Exception) {
+                // Continue to search fallback
             }
         }
 
+        // 3) જો લિસ્ટમાં ન મળે તો installed apps માં નામ શોધીને ખોલ
         try {
             val installedApps = packageManager.getInstalledApplications(0)
             for (appInfo in installedApps) {
@@ -867,15 +895,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     val launchIntent = packageManager.getLaunchIntentForPackage(appInfo.packageName)
                     if (launchIntent != null) {
                         startActivity(launchIntent)
+                        val foundLabel = packageManager.getApplicationLabel(appInfo).toString()
+                        addBubble("$foundLabel ખોલી રહ્યો છું...", false, true)
                         return
                     }
                 }
             }
         } catch (e: Exception) {
-            // Fallback gracefully
+            // Fallback
         }
 
-        startActivity(Intent(Settings.ACTION_SETTINGS))
+        // 3) અને છેલ્લે જો YouTube ન મળે તો બ્રાઉઝરમાં https://www.youtube.com ખોલ
+        if (lowerName.contains("youtube") || lowerName.contains("યુટ્યુબ")) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com"))
+                startActivity(intent)
+                addBubble("YouTube ખોલી રહ્યો છું...", false, true)
+                return
+            } catch (e: Exception) {
+                // Fallback to app not found
+            }
+        }
+
+        // 4) એપ ખૂલે ત્યારે 'YouTube ખોલી રહ્યો છું...' અને ન મળે તો 'એપ મળી નથી' બતાવ
+        addBubble("એપ મળી નથી", false, true)
     }
 
     private fun executeAgentAction(jsonResp: JSONObject): String {
