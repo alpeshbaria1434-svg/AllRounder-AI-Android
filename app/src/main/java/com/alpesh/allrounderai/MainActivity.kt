@@ -960,7 +960,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val res = tts.setLanguage(Locale("gu", "IN"))
-            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_POST_PROCESSING_NOT_SUPPORTED || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.setLanguage(Locale("hi", "IN"))
             }
         }
