@@ -494,12 +494,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val url = URL("https://allrounder-ai-servers.onrender.com/aura/dynamic-run")
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
-                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8"
+                conn.setRequestProperty("Content-Type", "application/json")
                 conn.connectTimeout = 60000
                 conn.readTimeout = 60000
                 conn.doOutput = true
 
-                OutputStreamWriter(conn.outputStream).use { it.write(jsonBody.toString()) }
+                conn.outputStream.use { os ->
+                    os.write(jsonBody.toString().toByteArray(Charsets.UTF_8))
+                }
 
                 val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
                 val responseText = BufferedReader(InputStreamReader(stream)).use { it.readText() }
@@ -958,7 +960,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val res = tts.setLanguage(Locale("gu", "IN"))
-            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_POST_PROCESSING_NOT_SUPPORTED || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.setLanguage(Locale("hi", "IN"))
             }
         }
