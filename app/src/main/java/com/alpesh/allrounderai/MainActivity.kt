@@ -22,7 +22,10 @@ import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -61,6 +64,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var chatsBtn: Button
     private lateinit var newChatBtn: Button
     private lateinit var modeSpinner: Spinner
+    private lateinit var geminiWebView: WebView
 
     private lateinit var tts: TextToSpeech
     private var isDarkMode = false
@@ -74,7 +78,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var selectedFileName: String? = null
 
     private val dynamicModesMap = mutableMapOf<String, String>()
-    private val staticModesCount = 12
+    private val staticModesCount = 13
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -450,7 +454,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             "🔬 AURA AI Research",
             "🛠️ AURA Self-Heal (Error Fix)",
             "📜 AURA Cloud Memory",
-            "💻 Dev Agent"
+            "💻 Dev Agent",
+            "✨ Official Gemini (Web)"
         )
 
         modeSpinner = Spinner(this).apply {
@@ -460,15 +465,39 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 (48 * resources.displayMetrics.density).toInt()
             )
             visibility = View.VISIBLE
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    val selectedName = modes.getOrNull(position) ?: ""
+                    if (selectedName == "✨ Official Gemini (Web)") {
+                        scrollView.visibility = View.GONE
+                        inputBar.visibility = View.GONE
+                        attachmentBar.visibility = View.GONE
+                        geminiWebView.visibility = View.VISIBLE
+                    } else {
+                        geminiWebView.visibility = View.GONE
+                        scrollView.visibility = View.VISIBLE
+                        inputBar.visibility = View.VISIBLE
+                    }
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
         }
 
         rootLayout.addView(modeSpinner)
 
-        scrollView = ScrollView(this).apply {
+        val contentFrame = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
                 1f
+            )
+        }
+
+        scrollView = ScrollView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
         chatContainer = LinearLayout(this).apply {
@@ -480,7 +509,30 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             )
         }
         scrollView.addView(chatContainer)
-        rootLayout.addView(scrollView)
+        contentFrame.addView(scrollView)
+
+        geminiWebView = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            visibility = View.GONE
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                loadsImagesAutomatically = true
+                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                userAgentString = "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+            }
+            val cookieManager = CookieManager.getInstance()
+            cookieManager.setAcceptCookie(true)
+            cookieManager.setAcceptThirdPartyCookies(this, true)
+            webViewClient = WebViewClient()
+            loadUrl("https://gemini.google.com")
+        }
+        contentFrame.addView(geminiWebView)
+
+        rootLayout.addView(contentFrame)
 
         attachmentBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -774,7 +826,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val selectedPos = modeSpinner.selectedItemPosition
         val selectedName = modeSpinner.selectedItem?.toString() ?: ""
         
-        // 1) AI Agent મોડમાં જો યુઝરના મેસેજમાં 'ખોલો' અથવા 'open' હોય, તો સીધું openInstalledApp(appName) કોલ કર.
         if (selectedPos == 0) {
             val lowerText = text.lowercase()
             if (lowerText.contains("ખોલો") || lowerText.contains("open")) {
@@ -846,7 +897,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun openInstalledApp(appName: String) {
         val lowerName = appName.lowercase().trim()
         
-        // 2) openInstalledApp ફંક્શનમાં પહેલા જાણીતી એપ્સના પેકેજ નામ મેપ કર
         val pkgMap = mapOf(
             "youtube" to "com.google.android.youtube",
             "whatsapp" to "com.whatsapp",
@@ -886,7 +936,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
-        // 3) જો લિસ્ટમાં ન મળે તો installed apps માં નામ શોધીને ખોલ
         try {
             val installedApps = packageManager.getInstalledApplications(0)
             for (appInfo in installedApps) {
@@ -905,7 +954,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             // Fallback
         }
 
-        // 3) અને છેલ્લે જો YouTube ન મળે તો બ્રાઉઝરમાં https://www.youtube.com ખોલ
         if (lowerName.contains("youtube") || lowerName.contains("યુટ્યુબ")) {
             try {
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com"))
@@ -917,7 +965,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
-        // 4) એપ ખૂલે ત્યારે 'YouTube ખોલી રહ્યો છું...' અને ન મળે તો 'એપ મળી નથી' બતાવ
         addBubble("એપ મળી નથી", false, true)
     }
 
