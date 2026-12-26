@@ -108,7 +108,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             for (i in 0 until sessionsArr.length()) {
                 val sObj = sessionsArr.getJSONObject(i)
                 if (sObj.optString("chatId") == currentChatId) {
-                    foundTitle = sObj.optS1tring("title", "નવી ચેટ")
+                    foundTitle = sObj.optString("title", "નવી ચેટ")
                     break
                 }
             }
@@ -1508,7 +1508,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         if (chatHistory.length() == 0) {
-            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v6 (AURA) તૈયાર છે. હવે તમે AURA Plan, 8-Agent Council, Research, Self-Heal અને Supabase Memory સીધા એપમાંથી વાપરી શકો છો!", false, true)
+            addBubble("નમસ્તે અલ્પેશ! All-Rounder AI v6 (AURA) તૈયાર છે. હવે તમે AURA Plan, 8-Agent Council, Research, Self-Heal અને Supabase Memory સીધા એપમાંથી વાપરી શકો છો!", false, false)
         } else {
             rebuildChatBubbles()
         }
