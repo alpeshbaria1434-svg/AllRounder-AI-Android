@@ -108,18 +108,33 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             for (i in 0 until sessionsArr.length()) {
                 val sObj = sessionsArr.getJSONObject(i)
                 if (sObj.optString("chatId") == currentChatId) {
-                    foundTitle = sObj.optString("title", "નવી ચેટ")
+                    foundTitle = sObj.optS1tring("title", "નવી ચેટ")
                     break
                 }
             }
             currentChatTitle = if (foundTitle.isNotEmpty()) foundTitle else "નવી ચેટ"
         }
     }
-
-    private fun getAllChatSessions(): JSONArray {
+        private fun getAllChatSessions(): JSONArray {
         val prefs = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
         val raw = prefs.getString("all_chat_sessions", "[]") ?: "[]"
-        return JSONArray(raw)
+        val arr = JSONArray(raw)
+        val cleaned = JSONArray()
+        for (i in 0 until arr.length()) {
+            val sObj = arr.optJSONObject(i) ?: continue
+            val msgs = sObj.optJSONArray("messages")
+            var hasUserMsg = false
+            if (msgs != null) {
+                for (j in 0 until msgs.length()) {
+                    if (msgs.optJSONObject(j)?.optBoolean("user", false) == true) {
+                        hasUserMsg = true
+                        break
+                    }
+                }
+            }
+            if (hasUserMsg) cleaned.put(sObj)
+        }
+        return cleaned
     }
 
     private fun saveAllChatSessions(sessions: JSONArray) {
@@ -128,22 +143,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun updateCurrentSessionInStorage() {
+        var hasUserMsg = false
+        for (i in 0 until chatHistory.length()) {
+            val obj = chatHistory.optJSONObject(i)
+            if (obj != null && obj.optBoolean("user", false)) {
+                hasUserMsg = true
+                if (currentChatTitle == "નવી ચેટ" || currentChatTitle.isEmpty()) {
+                    val msgText = obj.optString("msg", "").trim()
+                    if (msgText.isNotEmpty()) {
+                        currentChatTitle = if (msgText.length > 25) msgText.substring(0, 25) + "..." else msgText
+                    }
+                }
+                break
+            }
+        }
+
+        // જ્યાં સુધી યુઝર પહેલો મેસેજ ન મોકલે ત્યાં સુધી ખાલી ચેટ સેવ નહીં થાય
+        if (!hasUserMsg) return
+
         val sessions = getAllChatSessions()
         val newSessions = JSONArray()
         var found = false
-
-        if (currentChatTitle == "નવી ચેટ" || currentChatTitle.isEmpty()) {
-            for (i in 0 until chatHistory.length()) {
-                val obj = chatHistory.getJSONObject(i)
-                if (obj.optBoolean("user", false)) {
-                    val msgText = obj.optString("msg", "")
-                    if (msgText.isNotEmpty()) {
-                        currentChatTitle = if (msgText.length > 25) msgText.substring(0, 25) + "..." else msgText
-                        break
-                    }
-                }
-            }
-        }
 
         for (i in 0 until sessions.length()) {
             val sObj = sessions.getJSONObject(i)
@@ -179,9 +199,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         addBubble(
             "નવી ચેટ શરૂ! હવે AURA Brain (Plan, 8-Agent Council, Research, Self-Heal) પણ લાઈવ છે.",
             false,
-            true
+            false
         )
     }
+
+
 
     private fun switchChat(targetChatId: String) {
         val sessions = getAllChatSessions()
