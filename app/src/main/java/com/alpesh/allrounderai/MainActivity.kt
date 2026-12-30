@@ -846,6 +846,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         addBubble(text, true, true)
         
         val selectedPos = modeSpinner.selectedItemPosition
+                val controlReply = PhoneControlHelper.handleCommand(this, text)
+        if (controlReply != null) {
+            addBubble(controlReply, false, true)
+            return
+        }
         val selectedName = modeSpinner.selectedItem?.toString() ?: ""
         
         if (selectedPos == 0) {
