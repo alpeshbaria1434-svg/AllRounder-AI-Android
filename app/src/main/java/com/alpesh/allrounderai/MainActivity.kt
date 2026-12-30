@@ -71,6 +71,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val chatHistory = JSONArray()
 
     private var currentChatId: String = ""
+    private var cloudChatId: String? = null
     private var currentChatTitle: String = "નવી ચેટ"
 
     private var selectedFileBase64: String? = null
@@ -333,8 +334,42 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         builder.setView(listLayout)
         builder.setPositiveButton("બંધ કરો", null)
-        builder.setNegativeButton("➕ નવી ચેટ") { _, _ ->
-            createNewChat()
+        builder.setNegativeButton("➕ નવી ચેટ") { _, _ -> createNewChat() }
+
+                builder.setNeutralButton("☁️ Cloud Chats") { _, _ ->
+            Toast.makeText(this, "☁️ ક્લાઉડ ચેટ્સ લોડ થઈ રહી છે...", Toast.LENGTH_SHORT).show()
+            CloudSyncHelper.fetchCloudChats { chatsArr ->
+                runOnUiThread {
+                    if (chatsArr.length() == 0) {
+                        Toast.makeText(this, "ક્લાઉડમાં હજી કોઈ ચેટ નથી.", Toast.LENGTH_SHORT).show()
+                        return@runOnUiThread
+                    }
+                    val cTitles = Array(chatsArr.length()) { i ->
+                        "☁️ " + chatsArr.getJSONObject(i).optString("title", "Cloud Chat")
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("☁️ Supabase Cloud Chats (${chatsArr.length()})")
+                        .setItems(cTitles) { _, which ->
+                            val cId = chatsArr.getJSONObject(which).optString("chat_id")
+                            cloudChatId = cId
+                            CloudSyncHelper.fetchCloudMessages(cId) { msgsArr ->
+                                runOnUiThread {
+                                    while (chatHistory.length() > 0) chatHistory.remove(0)
+                                    for (m in 0 until msgsArr.length()) {
+                                        val mObj = msgsArr.getJSONObject(m)
+                                        chatHistory.put(JSONObject().apply {
+                                            put("msg", mObj.optString("content"))
+                                            put("user", mObj.optString("role") == "user")
+                                        })
+                                    }
+                                    rebuildChatBubbles()
+                                }
+                            }
+                        }
+                        .setNegativeButton("બંધ કરો", null)
+                        .show()
+                }
+            }
         }
 
         val dialog = builder.create()
@@ -838,6 +873,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val oldMem = prefs.getString("permanent_memory", "") ?: ""
                 val newMem = if (oldMem.isEmpty()) fact else "$oldMem\n• $fact"
                 prefs.edit().putString("permanent_memory", newMem).apply()
+                 CloudSyncHelper.saveCloudMemory(fact) {}
                 addBubble(text, true, true)
                 addBubble("🧠 મેમરીમાં કાયમ માટે સેવ થઈ ગયું:\n$fact", false, true)
                 return
@@ -1309,6 +1345,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         val loadingBubble = addBubble(loadingMsg, false, false)
         sendBtn.isEnabled = false
+                if (modeIndex == 2) {
+            CloudSyncHelper.sendCloudChat(cloudChatId, userText, "personal_chat") { _, newChatId, reply ->
+                runOnUiThread {
+                    if (!newChatId.isNullOrBlank()) cloudChatId = newChatId
+                    loadingBubble.text = reply
+                    chatHistory.put(JSONObject().apply {
+                        put("msg", reply)
+                        put("user", false)
+                    })
+                    updateCurrentSessionInStorage()
+                    sendBtn.isEnabled = true
+                    scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+                }
+            }
+            return
+        }
+
 
         val memory = getSharedPreferences("AllRounderPrefs", Context.MODE_PRIVATE)
             .getString("permanent_memory", "") ?: ""
