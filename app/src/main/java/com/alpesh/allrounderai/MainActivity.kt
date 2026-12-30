@@ -552,7 +552,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             webViewClient = WebViewClient()
             loadUrl("https://gemini.google.com")
         }
-        contentFrame.addView(geminiWebView)
+ contentFrame.addView(geminiWebView)
 
         rootLayout.addView(contentFrame)
 
@@ -851,6 +851,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             addBubble(controlReply, false, true)
             return
         }
+                if (DirectUpgradeHelper.isPushCommand(text)) {
+            val loadingBubble = addBubble("🚀 1-Click Upgrade ચાલુ છે (GitHub પર કોડ મોકલી રહ્યું છું)...", false, false)
+            DirectUpgradeHelper.executePush(serverUrl, text) { resultMsg ->
+                runOnUiThread {
+                    loadingBubble.text = resultMsg
+                    scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
+                }
+            }
+            return
+        }
+
         val selectedName = modeSpinner.selectedItem?.toString() ?: ""
         
         if (selectedPos == 0) {
