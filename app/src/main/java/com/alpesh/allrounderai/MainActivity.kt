@@ -845,12 +845,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         addBubble(text, true, true)
         
-        val selectedPos = modeSpinner.selectedItemPosition
-                val controlReply = PhoneControlHelper.handleCommand(this, text)
-        if (controlReply != null) {
-            addBubble(controlReply, false, true)
-            return
-        }
                 if (DirectUpgradeHelper.isPushCommand(text)) {
             val loadingBubble = addBubble("🚀 1-Click Upgrade ચાલુ છે (GitHub પર કોડ મોકલી રહ્યું છું)...", false, false)
             DirectUpgradeHelper.executePush(serverUrl, text) { resultMsg ->
@@ -861,6 +855,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             return
         }
+
+        val controlReply = PhoneControlHelper.handleCommand(this, text)
+        if (controlReply != null) {
+            addBubble(controlReply, false, true)
+            return
+        }
+
+        val selectedPos = modeSpinner.selectedItemPosition
+
 
         val selectedName = modeSpinner.selectedItem?.toString() ?: ""
         
