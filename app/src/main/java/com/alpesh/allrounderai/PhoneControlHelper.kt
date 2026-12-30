@@ -2,8 +2,6 @@ package com.alpesh.allrounderai
 
 import android.content.Context
 import android.content.Intent
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -22,11 +20,6 @@ object PhoneControlHelper {
         context.startActivity(intent)
     }
 
-    /**
-     * ૧. સ્ક્રીન વાંચીને AI પાસે ગુજરાતી સારાંશ/જવાબ કઢાવવો (1)
-     * ૨. મલ્ટી-સ્ટેપ ઓટોમેશન ('પછી', 'then', '\n') (3)
-     * ૩. સિંગલ ગુજરાતી/અંગ્રેજી અને સ્લેશ કમાન્ડ્સ
-     */
     fun handleCommand(context: Context, input: String): String? {
         val cmd = input.trim()
         val lower = cmd.lowercase()
@@ -37,6 +30,35 @@ object PhoneControlHelper {
         ) {
             openAccessibilitySettings(context)
             return "Accessibility Settings ખોલી દીધા છે. ત્યાંથી 'AURA Phone Control' ચાલુ (ON) કરી દો."
+        }
+
+        // Skydive અટકાવવા
+        if (lower == "/stop" || lower == "stop skydive" || lower == "સ્ટોપ સ્કાયડાઈવ") {
+            SkydiveHelper.stop()
+            return "🛑 Skydive અટકાવવાનો આદેશ આપી દીધો છે."
+        }
+
+        // Skydive Auto-Operator ('સ્કાયડાઈવ ...' અથવા '/skydive ...')
+        val skydiveGoal: String? = when {
+            lower.startsWith("/skydive ") -> cmd.substring(9).trim()
+            lower.startsWith("skydive ") -> cmd.substring(8).trim()
+            lower.startsWith("સ્કાયડાઈવ ") -> cmd.substring(10).trim()
+            else -> null
+        }
+        if (!skydiveGoal.isNullOrBlank()) {
+            return runSkydiveSafe(skydiveGoal, "act")
+        }
+
+        // Teacher Mode ('શીખવ ...' અથવા '/teach ...')
+        val teachGoal: String? = when {
+            lower.startsWith("/teach ") -> cmd.substring(7).trim()
+            lower.startsWith("teach ") -> cmd.substring(6).trim()
+            lower.startsWith("શીખવ ") -> cmd.substring(5).trim()
+            lower.startsWith("શીખવાડ ") -> cmd.substring(7).trim()
+            else -> null
+        }
+        if (!teachGoal.isNullOrBlank()) {
+            return runSkydiveSafe(teachGoal, "teach")
         }
 
         // સ્ક્રીન પરનું લખાણ AI ને મોકલીને સમજાવવું
@@ -60,7 +82,7 @@ object PhoneControlHelper {
             return askAiAboutScreen(screenText)
         }
 
-        // મલ્ટી-સ્ટેપ કમાન્ડ ચેક ('પછી', 'then', ' અને પછી ', અથવા નવી લાઈન)
+        // મલ્ટી-સ્ટેપ કમાન્ડ ચેક
         val steps = splitMultiSteps(cmd)
         if (steps.size > 1) {
             val results = mutableListOf<String>()
@@ -79,8 +101,17 @@ object PhoneControlHelper {
             }
         }
 
-        // સિંગલ સ્ટેપ કમાન્ડ
         return executeSingleStep(context, cmd)
+    }
+
+    private fun runSkydiveSafe(goal: String, mode: String): String {
+        var result = ""
+        val thread = Thread {
+            result = SkydiveHelper.runGoal(goal = goal, mode = mode)
+        }
+        thread.start()
+        thread.join(55000)
+        return if (result.isBlank()) "⚠️ Skydive રિસ્પોન્સ આવવામાં સમય લાગ્યો, ફરી પ્રયાસ કરો." else result
     }
 
     private fun splitMultiSteps(input: String): List<String> {
@@ -116,7 +147,6 @@ object PhoneControlHelper {
             else -> null
         }
 
-        // મલ્ટી-સ્ટેપમાં એપ ખોલવી હોય ત્યારે (દા.ત. "whatsapp ખોલો પછી ...")
         val openAppName: String? = when {
             lower.startsWith("open ") -> cmd.substring(5).trim()
             lower.endsWith(" ખોલો") -> cmd.removeSuffix(" ખોલો").trim()
