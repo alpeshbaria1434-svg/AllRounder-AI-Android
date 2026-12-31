@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var selectedFileBase64: String? = null
     private var selectedFileMime: String? = null
     private var selectedFileName: String? = null
+     private var selectedFileUri: Uri? = null
 
     private val dynamicModesMap = mutableMapOf<String, String>()
     private val staticModesCount = 13
@@ -826,6 +827,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         selectedFileBase64 = null
         selectedFileMime = null
         selectedFileName = null
+        selectedFileUri = null
+
         attachmentBar.visibility = View.GONE
     }
 
@@ -855,16 +858,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun handleUserMessage(text: String) {
-        if (selectedFileBase64 != null) {
+                if (selectedFileBase64 != null) {
             val prompt = if (text.isEmpty()) "આ ફોટો/PDF ને ગુજરાતીમાં વિગતવાર સમજાવો." else text
-            val fileTag = "📎 [${selectedFileName ?: "File"}]\n$prompt"
-            addBubble(fileTag, true, true)
+            val imgUriStr = if (selectedFileMime?.startsWith("image") == true) selectedFileUri?.toString() else null
+            val fileTag = if (imgUriStr != null) prompt else "📎 [${selectedFileName ?: "File"}]\n$prompt"
+            addBubble(fileTag, true, true, imgUriStr)
             val b64 = selectedFileBase64!!
             val mime = selectedFileMime ?: "image/jpeg"
             clearAttachment()
             sendFileToServer(b64, mime, prompt)
             return
         }
+
 
         if (text.startsWith("યાદ રાખ:") || text.startsWith("યાદ રાખ :")) {
             val fact = text.substringAfter(":").trim()
@@ -1112,6 +1117,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             try {
                 val jsonBody = JSONObject().apply {
                     put("file_base64", base64Data)
+                     put("image_base64", base64Data)
                     put("mime_type", mimeType)
                     put("prompt", prompt)
                     put("memory_context", memory)
@@ -1150,12 +1156,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }.start()
     }
+    private fun addBubble(message: String, isUser: Boolean, save: Boolean, imageUriStr: String? = null): TextView {
 
-    private fun addBubble(message: String, isUser: Boolean, save: Boolean): TextView {
         if (save) {
             chatHistory.put(JSONObject().apply {
                 put("msg", message)
                 put("user", isUser)
+             if (!imageUriStr.isNullOrEmpty()) put("imgUri", imageUriStr)
             })
             updateCurrentSessionInStorage()
         }
@@ -1200,6 +1207,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 cornerRadius = 34f
             }
         }
+                if (!imageUriStr.isNullOrEmpty()) {
+            try {
+                val imgView = ImageChatHelper.createChatImageView(this, Uri.parse(imageUriStr))
+                container.addView(imgView)
+            } catch (_: Exception) {}
+        }
+
         container.addView(tv)
 
         val actionRow = LinearLayout(this).apply {
@@ -1524,8 +1538,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     Toast.makeText(this, "ફાઈલ 8MB થી નાની પસંદ કરો.", Toast.LENGTH_LONG).show()
                     return
                 }
-                selectedFileBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                                selectedFileUri = uri
                 selectedFileMime = contentResolver.getType(uri) ?: "image/jpeg"
+                selectedFileBase64 = if (selectedFileMime!!.startsWith("image")) {
+                    ImageChatHelper.uriToBase64(this, uri) ?: Base64.encodeToString(bytes, Base64.NO_WRAP)
+                } else {
+                    Base64.encodeToString(bytes, Base64.NO_WRAP)
+                }
+
                 selectedFileName = getFileName(uri)
                 attachmentLabel.text = "📎 $selectedFileName"
                 attachmentBar.visibility = View.VISIBLE
@@ -1590,7 +1610,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         chatContainer.removeAllViews()
         for (i in 0 until chatHistory.length()) {
             val obj = chatHistory.getJSONObject(i)
-            addBubble(obj.getString("msg"), obj.getBoolean("user"), false)
+                        val imgUri = obj.optString("imgUri", "").ifEmpty { null }
+            addBubble(obj.getString("msg"), obj.getBoolean("user"), false, imgUri)
+
         }
     }
 
