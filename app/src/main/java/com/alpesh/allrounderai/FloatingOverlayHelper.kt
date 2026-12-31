@@ -19,77 +19,87 @@ import android.widget.Toast
 object FloatingOverlayHelper {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var stopView: View? = null
+    private var stopWm: WindowManager? = null
     private var circleView: View? = null
+    private var circleWm: WindowManager? = null
 
     fun hasPermission(context: Context): Boolean {
+        if (AuraAccessibilityService.instance != null) return true
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
     }
 
     fun requestPermission(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:${context.packageName}")
-            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            context.startActivity(intent)
+            val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(i)
         }
     }
 
-    private fun overlayType(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    private fun getOverlayCtxAndType(context: Context): Pair<Context, Int> {
+        val svc = AuraAccessibilityService.instance
+        if (svc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            return Pair(svc, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
+        }
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
+        return Pair(context.applicationContext, type)
     }
 
     fun showStopButton(context: Context, onStop: () -> Unit) {
-        if (!hasPermission(context)) return
         mainHandler.post {
             hideStopButton(context)
             try {
-                val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                val btn = Button(context).apply {
+                val (ctx, type) = getOverlayCtxAndType(context)
+                val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                val btn = Button(ctx).apply {
                     text = "🛑 STOP"
                     setTextColor(Color.WHITE)
-                    textSize = 13f
+                    textSize = 14f
                     background = GradientDrawable().apply {
                         setColor(Color.parseColor("#D32F2F"))
                         cornerRadius = 50f
                     }
-                    setPadding(28, 12, 28, 12)
+                    setPadding(32, 16, 32, 16)
                     setOnClickListener {
                         onStop()
                         hideAll(context)
-                        Toast.makeText(context, "🛑 Skydive અટકાવ્યું!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context.applicationContext, "🛑 Skydive અટકાવ્યું!", Toast.LENGTH_SHORT).show()
                     }
                 }
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.WRAP_CONTENT,
-                    overlayType(),
+                    type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                     PixelFormat.TRANSLUCENT
                 ).apply {
                     gravity = Gravity.TOP or Gravity.END
                     x = 24
-                    y = 140
+                    y = 180
                 }
                 wm.addView(btn, params)
                 stopView = btn
-            } catch (_: Exception) {}
+                stopWm = wm
+            } catch (e: Exception) {
+                Toast.makeText(context.applicationContext, "⚠️ STOP બટન એરર: ${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
     fun showTeacherCircle(context: Context, xPos: Int, yPos: Int) {
-        if (!hasPermission(context) || (xPos <= 0 && yPos <= 0)) return
+        if (xPos <= 0 && yPos <= 0) return
         mainHandler.post {
             hideTeacherCircle(context)
             try {
-                val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                val size = 110
-                val circle = View(context).apply {
+                val (ctx, type) = getOverlayCtxAndType(context)
+                val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                val size = 120
+                val circle = View(ctx).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
                         setColor(Color.TRANSPARENT)
@@ -97,8 +107,7 @@ object FloatingOverlayHelper {
                     }
                 }
                 val params = WindowManager.LayoutParams(
-                    size, size,
-                    overlayType(),
+                    size, size, type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
                     PixelFormat.TRANSLUCENT
                 ).apply {
@@ -108,6 +117,7 @@ object FloatingOverlayHelper {
                 }
                 wm.addView(circle, params)
                 circleView = circle
+                circleWm = wm
                 mainHandler.postDelayed({ hideTeacherCircle(context) }, 4500)
             } catch (_: Exception) {}
         }
@@ -115,23 +125,15 @@ object FloatingOverlayHelper {
 
     fun hideStopButton(context: Context) {
         mainHandler.post {
-            try {
-                stopView?.let {
-                    (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(it)
-                }
-            } catch (_: Exception) {}
-            stopView = null
+            try { stopView?.let { stopWm?.removeView(it) } } catch (_: Exception) {}
+            stopView = null; stopWm = null
         }
     }
 
     fun hideTeacherCircle(context: Context) {
         mainHandler.post {
-            try {
-                circleView?.let {
-                    (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(it)
-                }
-            } catch (_: Exception) {}
-            circleView = null
+            try { circleView?.let { circleWm?.removeView(it) } } catch (_: Exception) {}
+            circleView = null; circleWm = null
         }
     }
 
