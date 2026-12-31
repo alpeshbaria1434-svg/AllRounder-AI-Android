@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -13,7 +14,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
+import android.widget.TextView
 import android.widget.Toast
 
 object FloatingOverlayHelper {
@@ -36,7 +37,7 @@ object FloatingOverlayHelper {
         }
     }
 
-    private fun getOverlayCtxAndType(context: Context): Pair<Context, Int> {
+    private fun getCtxAndType(context: Context): Pair<Context, Int> {
         val svc = AuraAccessibilityService.instance
         if (svc != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
             return Pair(svc, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
@@ -54,17 +55,20 @@ object FloatingOverlayHelper {
         mainHandler.post {
             hideStopButton(context)
             try {
-                val (ctx, type) = getOverlayCtxAndType(context)
+                val (ctx, type) = getCtxAndType(context)
                 val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                val btn = Button(ctx).apply {
+                val tv = TextView(ctx).apply {
                     text = "🛑 STOP"
                     setTextColor(Color.WHITE)
-                    textSize = 14f
+                    textSize = 15f
+                    setTypeface(null, Typeface.BOLD)
+                    gravity = Gravity.CENTER
                     background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#D32F2F"))
-                        cornerRadius = 50f
+                        setColor(Color.parseColor("#E53935"))
+                        cornerRadius = 60f
+                        setStroke(4, Color.WHITE)
                     }
-                    setPadding(32, 16, 32, 16)
+                    setPadding(36, 18, 36, 18)
                     setOnClickListener {
                         onStop()
                         hideAll(context)
@@ -80,13 +84,13 @@ object FloatingOverlayHelper {
                 ).apply {
                     gravity = Gravity.TOP or Gravity.END
                     x = 24
-                    y = 180
+                    y = 200
                 }
-                wm.addView(btn, params)
-                stopView = btn
+                wm.addView(tv, params)
+                stopView = tv
                 stopWm = wm
             } catch (e: Exception) {
-                Toast.makeText(context.applicationContext, "⚠️ STOP બટન એરર: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context.applicationContext, "⚠️ STOP એરર: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -96,9 +100,9 @@ object FloatingOverlayHelper {
         mainHandler.post {
             hideTeacherCircle(context)
             try {
-                val (ctx, type) = getOverlayCtxAndType(context)
+                val (ctx, type) = getCtxAndType(context)
                 val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                val size = 120
+                val size = 110
                 val circle = View(ctx).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
@@ -118,7 +122,7 @@ object FloatingOverlayHelper {
                 wm.addView(circle, params)
                 circleView = circle
                 circleWm = wm
-                mainHandler.postDelayed({ hideTeacherCircle(context) }, 4500)
+                mainHandler.postDelayed({ hideTeacherCircle(context) }, 4000)
             } catch (_: Exception) {}
         }
     }
