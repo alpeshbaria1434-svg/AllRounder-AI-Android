@@ -1,8 +1,10 @@
 package com.alpesh.allrounderai
 
 import android.content.Context
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,6 +25,25 @@ object SkydiveHelper {
         mainHandler.post { Toast.makeText(context.applicationContext, msg, Toast.LENGTH_LONG).show() }
     }
 
+    private fun getUiTreeWithCoords(svc: AuraAccessibilityService): String {
+        val root = svc.rootInActiveWindow ?: return svc.getScreenText().take(3000)
+        val sb = StringBuilder()
+        fun walk(node: AccessibilityNodeInfo?) {
+            if (node == null || sb.length > 2800) return
+            val label = (node.text ?: node.contentDescription)?.toString()?.trim()
+            if (!label.isNullOrEmpty()) {
+                val r = Rect()
+                node.getBoundsInScreen(r)
+                val cx = (r.left + r.right) / 2
+                val cy = (r.top + r.bottom) / 2
+                sb.append("$label [x=$cx,y=$cy]\n")
+            }
+            for (i in 0 until node.childCount) walk(node.getChild(i))
+        }
+        walk(root)
+        return if (sb.isNotEmpty()) sb.toString() else svc.getScreenText().take(3000)
+    }
+
     fun startAsync(context: Context, goal: String, mode: String = "act", maxSteps: Int = 5): String {
         if (AuraAccessibilityService.instance == null) {
             PhoneControlHelper.openAccessibilitySettings(context)
@@ -30,7 +51,7 @@ object SkydiveHelper {
         }
         if (!FloatingOverlayHelper.hasPermission(context)) {
             FloatingOverlayHelper.requestPermission(context)
-            return "⚠️ પહેલા 'Display over other apps' (Overlay) પરમિશન ચાલુ કરો, જેથી લાલ STOP બટન અને સર્કલ દેખાય."
+            return "⚠️ પહેલા 'Display over other apps' પરમિશન ચાલુ કરો."
         }
         if (isRunning) return "⚠️ Skydive પહેલેથી ચાલુ છે. રોકવા માટે લાલ STOP બટન દબાવો."
 
@@ -50,7 +71,7 @@ object SkydiveHelper {
                     val svc = AuraAccessibilityService.instance ?: break
                     val body = JSONObject().apply {
                         put("goal", goal)
-                        put("ui_tree_text", svc.getScreenText().take(3000))
+                        put("ui_tree_text", getUiTreeWithCoords(svc))
                         put("current_app", "android")
                         put("mode", mode)
                         put("blocked_apps", blocked)
@@ -91,7 +112,7 @@ object SkydiveHelper {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            connectTimeout = 45000; readTimeout = 45000; doOutput = true
+            connectTimeout = 60000; readTimeout = 60000; doOutput = true
         }
         OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
         val st = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
